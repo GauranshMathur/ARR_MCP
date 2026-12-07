@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -20,6 +22,8 @@ type suggestarrFake struct {
 	loginCT   string
 	loginHdr  http.Header
 	lastHdr   http.Header
+	lastQuery url.Values
+	lastBody  string
 	paths     []string
 	token     string
 	// loginStatus and loginReply override the login answer when set.
@@ -49,6 +53,9 @@ func fakeSuggestarr(t *testing.T) *suggestarrFake {
 			return
 		}
 		f.lastHdr = r.Header.Clone()
+		f.lastQuery = r.URL.Query()
+		raw, _ := io.ReadAll(r.Body)
+		f.lastBody = string(raw)
 		if r.Header.Get("Authorization") != "Bearer "+f.token {
 			w.WriteHeader(http.StatusUnauthorized)
 			// SuggestArr's wording; the echo of the header is not, and is here

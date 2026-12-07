@@ -21,6 +21,7 @@ func registerAll(s *Server) {
 	registerJellyfin(s)
 	registerJellystat(s)
 	registerSynology(s)
+	registerSuggestarr(s)
 
 	registerOperations(s, "sonarr", arr.SonarrSpec, operationOpts{hasQueue: true})
 	registerOperations(s, "radarr", arr.RadarrSpec, operationOpts{hasQueue: true})
