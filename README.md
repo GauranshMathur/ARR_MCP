@@ -25,7 +25,7 @@
 ---
 
 - **Real MCP** — JSON-RPC 2.0 over stdio and Streamable HTTP, built on the official Go SDK
-- **336 tools** — what you would otherwise do by clicking through each web UI
+- **348 tools** — what you would otherwise do by clicking through each web UI
 - **Multi-instance** — run two Sonarrs (4K and 1080p) and address them by name
 - **Permission controls** — read-only, confirm-before-write, or full access
 - **Single static binary**, distroless container, multi-arch image
@@ -54,7 +54,7 @@
 | [Bazarr](docs/tools/bazarr.md) | 33 | | [Jellyfin](docs/tools/jellyfin.md) | 24 |
 | [Prowlarr](docs/tools/prowlarr.md) | 23 | | [Jellystat](docs/tools/jellystat.md) | 10 |
 | [qBittorrent](docs/tools/qbittorrent.md) | 22 | | [Synology DSM](docs/tools/synology.md) | 14 |
-| [NZBGet](docs/tools/nzbget.md) | 18 | | | |
+| [NZBGet](docs/tools/nzbget.md) | 18 | | [SuggestArr](docs/tools/suggestarr.md) | 12 |
 
 Expose one service or all of them; anything you don't configure registers no tools.
 What is planned and what is deliberately left out is in [docs/scope.md](docs/scope.md).

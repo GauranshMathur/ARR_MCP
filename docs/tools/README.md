@@ -13,6 +13,7 @@
 | [Jellyfin](jellyfin.md) | 24 |
 | [Jellystat](jellystat.md) | 10 |
 | [Synology](synology.md) | 14 |
+| [SuggestArr](suggestarr.md) | 12 |
 
 Sonarr and Radarr are kept at parity: 62 of their tool names are common to both,
 and the rest differ only where the APIs genuinely do (seasons and episodes

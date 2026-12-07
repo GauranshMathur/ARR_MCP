@@ -74,6 +74,23 @@ Jellystat authenticates with the raw key in `X-Api-Token`, which is `AuthHeaderK
 `/api/getconfig` returns configuration. Left out on purpose: syncs, backup and restore,
 logs, every settings and API-key endpoint, purges and playback deletion.
 
+## SuggestArr
+
+SuggestArr has a documented public API under `/api/v1` and, beside it, the routes its web UI
+uses under `/api`. It accepts an API key only on the first, and the goal here is everything
+the web UI does, so it got one new auth scheme, `AuthBearerLogin`: a JSON login at
+`/api/auth/login` returns an access token that lasts 15 minutes, it is cached per instance
+like qBittorrent's cookie and sent as a bearer token, and a 401 logs in again and retries
+once. The connectivity check is `/api/v1/me`, because `/api/v1/status` answers without
+credentials.
+
+The first set of tools sits entirely on the public API: jobs, runs, suggestions and their
+approval, requests and statistics. Planned next, on the web UI's routes: creating and
+editing jobs, the blacklist, feedback, the expiry and replacement checks, AI search, watched
+history, recap, users and settings. Left out on purpose: webhooks, Prometheus metrics and
+API-key management. The account is an administrator, so every tool makes one fixed call and
+none takes a path.
+
 ## Synology
 
 A Synology NAS is not \*arr-named and its API is not the \*arr contract, so it got its own

@@ -101,3 +101,11 @@ data:
           # Folders the file-changing tools may touch; unset or empty refuses them
           # all. The account is a NAS administrator, so this is the ONLY limit.
           # allowedPaths: ["/NAS"]
+
+      # SuggestArr signs in with a username and password; use a dedicated
+      # administrator account.
+      suggestarr:
+        - name: main
+          url: http://suggestarr.jelly.svc.cluster.local:5000
+          username: arr-mcp
+          password: ${SUGGESTARR_PASSWORD}
