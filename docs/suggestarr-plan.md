@@ -1,6 +1,6 @@
 # SuggestArr — build plan
 
-Status: proposal · 2026-12-07 · SuggestArr v3.6.0 · companion to `suggestarr-design.md`
+Status: all four slices built · 2026-12-08 · SuggestArr v3.6.0 · companion to `suggestarr-design.md`
 
 Tool names and tiers for slices 2 to 4 are proposals from the route list in SuggestArr's
 source. Request and response shapes are **not** read yet; each slice starts by reading its

@@ -84,12 +84,13 @@ like qBittorrent's cookie and sent as a bearer token, and a 401 logs in again an
 once. The connectivity check is `/api/v1/me`, because `/api/v1/status` answers without
 credentials.
 
-The first set of tools sits entirely on the public API: jobs, runs, suggestions and their
-approval, requests and statistics. Planned next, on the web UI's routes: creating and
-editing jobs, the blacklist, feedback, the expiry and replacement checks, AI search, watched
-history, recap, users and settings. Left out on purpose: webhooks, Prometheus metrics and
-API-key management. The account is an administrator, so every tool makes one fixed call and
-none takes a path.
+The first tools sit on the public API: jobs, runs, suggestions and their approval, requests
+and statistics. The rest use the web UI's routes: creating and editing jobs, the blacklist,
+feedback, the expiry, replacement and cleanup runs, AI search, users and settings. Settings
+come back from SuggestArr with every credential in clear, so they are read through a per-key
+allowlist like Jellyfin's plugin settings. Left out on purpose: the raw log, webhooks,
+Prometheus metrics, API-key management and the whole-config routes. The account is an
+administrator, so every tool makes fixed calls and none takes a path.
 
 ## Synology
 
