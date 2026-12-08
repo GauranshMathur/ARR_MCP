@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.19.0](https://github.com/GauranshMathur/ARR_MCP/compare/v1.18.1...v1.19.0) (2026-12-08)
+
+
+### Features
+
+* **client:** add a bearer-login auth scheme for SuggestArr ([6f26aba](https://github.com/GauranshMathur/ARR_MCP/commit/6f26aba7abc083802365138d1c49f577cdbd7812))
+* **suggestarr:** add SuggestArr with 12 tools on its public API ([f795d70](https://github.com/GauranshMathur/ARR_MCP/commit/f795d7033a67b2be55c72611d3acd00add85da53))
+* **suggestarr:** refuse invalid suggestion actions before any request ([56f8236](https://github.com/GauranshMathur/ARR_MCP/commit/56f8236990a3415d7e2e1d9ca5eaf14305e1a5d9))
+
+
+### Bug Fixes
+
+* **suggestarr:** use camelCase output names and give previews five minutes ([c32895f](https://github.com/GauranshMathur/ARR_MCP/commit/c32895fcfe327166a39b99d13f29acb28bfa56bd))
+
+
+### Documentation
+
+* **suggestarr:** document the service, its login and the planned slices ([b70c9ae](https://github.com/GauranshMathur/ARR_MCP/commit/b70c9ae6b28fae5e0986c4218ba89fcf7782eade))
+* **suggestarr:** plan the remaining slices and the live-test protocol ([2e75f3b](https://github.com/GauranshMathur/ARR_MCP/commit/2e75f3b0f0ef636ddc94609724fb34c318979d07))
+
 ## [1.18.1](https://github.com/GauranshMathur/ARR_MCP/compare/v1.18.0...v1.18.1) (2026-11-25)
 
 
