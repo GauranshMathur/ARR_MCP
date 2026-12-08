@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.1](https://github.com/GauranshMathur/ARR_MCP/compare/v1.22.0...v1.22.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **suggestarr:** list every suggestion when no status is given ([39af13a](https://github.com/GauranshMathur/ARR_MCP/commit/39af13ab7918d97e96b7ed331af27dfc3798849e))
+
 ## [1.22.0](https://github.com/GauranshMathur/ARR_MCP/compare/v1.21.0...v1.22.0) (2026-12-08)
 
 
