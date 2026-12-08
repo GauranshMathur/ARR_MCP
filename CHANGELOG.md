@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.21.0](https://github.com/GauranshMathur/ARR_MCP/compare/v1.20.0...v1.21.0) (2026-12-08)
+
+
+### Features
+
+* **suggestarr:** add day-to-day operation calls ([f49405a](https://github.com/GauranshMathur/ARR_MCP/commit/f49405a8aa8b93f0c6a5536fe1d20c1767afcd88))
+* **suggestarr:** add day-to-day operation tools ([c1a1655](https://github.com/GauranshMathur/ARR_MCP/commit/c1a16558b3a3759514d7c1d183fe4730e11a1cc3))
+
+
+### Documentation
+
+* **suggestarr:** document the day-to-day operation tools ([8f82562](https://github.com/GauranshMathur/ARR_MCP/commit/8f8256277d341e0640a859380afff577ce7b3102))
+
 ## [1.20.0](https://github.com/GauranshMathur/ARR_MCP/compare/v1.19.1...v1.20.0) (2026-12-08)
 
 
