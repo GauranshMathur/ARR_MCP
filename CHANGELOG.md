@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.2](https://github.com/GauranshMathur/ARR_MCP/compare/v1.22.1...v1.22.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **suggestarr:** ask before creating an account or granting access ([8050c2e](https://github.com/GauranshMathur/ARR_MCP/commit/8050c2e3b738f7022886db7a70caab0bcf7f86a3))
+
 ## [1.22.1](https://github.com/GauranshMathur/ARR_MCP/compare/v1.22.0...v1.22.1) (2026-12-08)
 
 
