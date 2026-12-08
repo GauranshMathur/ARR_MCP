@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.1](https://github.com/GauranshMathur/ARR_MCP/compare/v1.19.0...v1.19.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **suggestarr:** return RFC 3339 times where SuggestArr names the zone ([d84ed87](https://github.com/GauranshMathur/ARR_MCP/commit/d84ed87890a2b932e08f496314239e14ebfa3c2a))
+
 ## [1.19.0](https://github.com/GauranshMathur/ARR_MCP/compare/v1.18.1...v1.19.0) (2026-12-08)
 
 
