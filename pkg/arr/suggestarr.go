@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+	"unicode/utf8"
 )
 
 // SuggestArr facts that shape this file, checked against a live v3.6.0 and its
@@ -25,6 +26,7 @@ const (
 	suggestarrDefaultPerPage = 25
 	suggestarrMaxPerPage     = 100
 	suggestarrMaxActionIDs   = 100
+	suggestarrMaxSearch      = 100
 	// suggestarrPreviewTimeout bounds a dry run, which SuggestArr computes
 	// before it answers, including any AI lookups the job makes.
 	suggestarrPreviewTimeout = 5 * time.Minute
@@ -589,6 +591,9 @@ func SuggestarrListSuggestions(ctx context.Context, c *Client, in SuggestarrSugg
 			return SuggestarrSuggestionPage{}, err
 		}
 		q["status"] = in.Status
+	} else {
+		// SuggestArr's own default is awaiting_approval, not all.
+		q["status"] = "all"
 	}
 	if in.MediaType != "" {
 		if err := seerrOneOf("mediaType", in.MediaType, "all", "movie", "tv"); err != nil {
@@ -597,6 +602,9 @@ func SuggestarrListSuggestions(ctx context.Context, c *Client, in SuggestarrSugg
 		q["media_type"] = in.MediaType
 	}
 	if in.Search != "" {
+		if utf8.RuneCountInString(in.Search) > suggestarrMaxSearch {
+			return SuggestarrSuggestionPage{}, fmt.Errorf("search is too long: SuggestArr takes at most %d characters", suggestarrMaxSearch)
+		}
 		q["search"] = in.Search
 	}
 	if in.UserID != "" {

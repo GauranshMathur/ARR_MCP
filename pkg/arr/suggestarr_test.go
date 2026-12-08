@@ -359,3 +359,27 @@ func TestSuggestarrTimesAreNormalisedWhereTheZoneIsKnown(t *testing.T) {
 		t.Errorf("request requestedAt = %+v (%v)", rq.Requests, err)
 	}
 }
+
+// Live v3.6.0: without a status SuggestArr lists only suggestions awaiting
+// approval, so a rejected one vanishes from an unfiltered listing. The tool
+// promises "omit for all", so the client asks for all explicitly.
+func TestSuggestarrListSuggestionsAsksForAllWhenNoStatusIsGiven(t *testing.T) {
+	c, f := suggestarrWith(t, map[string]string{
+		"GET /api/v1/suggestions": `{"data":[],"meta":{"page":1,"per_page":25,"total":0,"pages":1}}`,
+	})
+
+	if _, err := SuggestarrListSuggestions(context.Background(), c, SuggestarrSuggestionQuery{}); err != nil {
+		t.Fatalf("SuggestarrListSuggestions: %v", err)
+	}
+	if got := f.lastQuery.Get("status"); got != "all" {
+		t.Errorf("status = %q, want all", got)
+	}
+	before := len(f.paths)
+	if _, err := SuggestarrListSuggestions(context.Background(), c, SuggestarrSuggestionQuery{Search: strings.Repeat("x", 101)}); err == nil ||
+		!strings.Contains(err.Error(), "100") {
+		t.Errorf("error = %v, want the search length limit", err)
+	}
+	if len(f.paths) != before {
+		t.Errorf("an over-long search reached the service")
+	}
+}
