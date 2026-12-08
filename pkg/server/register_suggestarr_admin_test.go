@@ -29,15 +29,19 @@ var suggestarrAdminReadTools = []string{
 }
 
 var suggestarrAdminWriteTools = []string{
-	"suggestarr_create_user",
-	"suggestarr_update_user",
-	"suggestarr_set_user_permissions",
 	"suggestarr_link_user",
 	"suggestarr_update_setting",
 	"suggestarr_set_log_level",
 }
 
-var suggestarrAdminDestructiveTools = []string{"suggestarr_delete_user"}
+// Creating an account, changing a role and granting permissions hand out access,
+// so they ask first like a delete does.
+var suggestarrAdminDestructiveTools = []string{
+	"suggestarr_create_user",
+	"suggestarr_update_user",
+	"suggestarr_set_user_permissions",
+	"suggestarr_delete_user",
+}
 
 // sgAdminSecrets are values the fake serves in places no result may carry.
 var sgAdminSecrets = []string{

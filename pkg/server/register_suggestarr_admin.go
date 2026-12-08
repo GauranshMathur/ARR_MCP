@@ -30,8 +30,9 @@ func registerSuggestarrAdmin(s *Server) {
 	register(s, svc, spec, toolMeta{
 		name: "suggestarr_create_user",
 		description: "Create a SuggestArr account with a username, a password of at least 8 characters and a role " +
-			"(user by default). The password is sent to SuggestArr and is never returned or shown in an error.",
-		access: AccessWrite,
+			"(user by default). The password is sent to SuggestArr and is never returned or shown in an error. " +
+			"Asks first: it hands out access, and role admin hands out all of it.",
+		access: AccessDestructive,
 	}, func(ctx context.Context, c *arr.Client, in SuggestarrCreateUserArgs) (arr.SuggestarrCreatedUser, error) {
 		return arr.SuggestarrCreateUser(ctx, c, in.Username, in.Password, in.Role)
 	})
@@ -41,8 +42,8 @@ func registerSuggestarrAdmin(s *Server) {
 		description: "Change a SuggestArr account's role, active state, AI permission, Seerr user or visible tabs; only " +
 			"the fields given change. Deactivating or demoting takes effect on the account's next request. " +
 			"SuggestArr refuses changes to the account this server signs in as, and to the last active admin. " +
-			"The username and password cannot be changed.",
-		access: AccessWrite,
+			"The username and password cannot be changed. Asks first: it can make an account an admin.",
+		access: AccessDestructive,
 	}, func(ctx context.Context, c *arr.Client, in SuggestarrUpdateUserArgs) (arr.SuggestarrUserUpdated, error) {
 		return arr.SuggestarrUpdateUser(ctx, c, in.UserID, arr.SuggestarrUserUpdate{
 			Role: in.Role, Active: in.Active, CanManageAI: in.CanManageAI, SeerUserID: in.SeerUserID,
@@ -54,8 +55,9 @@ func registerSuggestarrAdmin(s *Server) {
 		name: "suggestarr_set_user_permissions",
 		description: "Set what a SuggestArr account may use: the AI settings, the Seerr user its requests are made as, " +
 			"and which tabs (requests, ai_search, jobs, profile) it can open. Only the fields given change. Unlike " +
-			"suggestarr_update_user it cannot change the role or deactivate, and it may be used on any account.",
-		access: AccessWrite,
+			"suggestarr_update_user it cannot change the role or deactivate, and it may be used on any account. " +
+			"Asks first: it grants access.",
+		access: AccessDestructive,
 	}, func(ctx context.Context, c *arr.Client, in SuggestarrSetUserPermissionsArgs) (arr.SuggestarrPermissions, error) {
 		return arr.SuggestarrSetUserPermissions(ctx, c, in.UserID, arr.SuggestarrPermissionUpdate{
 			CanManageAI: in.CanManageAI, SeerUserID: in.SeerUserID, ClearSeerUserID: in.ClearSeerUserID, VisibleTabs: in.VisibleTabs,
