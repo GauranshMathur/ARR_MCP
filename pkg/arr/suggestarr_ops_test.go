@@ -347,8 +347,8 @@ func TestSuggestarrApproveWithProfileBody(t *testing.T) {
 	})
 	zero, four, one := 0, 4, 1
 	got, err := SuggestarrApproveWithProfile(context.Background(), c, []int{5, 6}, SuggestarrProfiles{
-		Movie: &SuggestarrRequestProfile{ServerID: &zero, ProfileID: &four, RootFolder: "/movies"},
-		TV:    &SuggestarrRequestProfile{ProfileID: &one, RootFolder: "/tv", Tags: []int{2}},
+		Movie: &SuggestarrApprovalProfile{ServerID: &zero, ProfileID: &four, RootFolder: "/movies"},
+		TV:    &SuggestarrApprovalProfile{ProfileID: &one, RootFolder: "/tv", Tags: []int{2}},
 	})
 	if err != nil || got.Updated != 2 || got.IgnoredOverrides != 1 {
 		t.Fatalf("approve = %+v, %v", got, err)
@@ -363,7 +363,7 @@ func TestSuggestarrApproveWithProfileRefusesBadInput(t *testing.T) {
 	c, f := suggestarrWith(t, nil)
 	zero, four := 0, 4
 	yes := true
-	seer := &SuggestarrRequestProfile{ServerID: &zero, ProfileID: &four, RootFolder: "/m"}
+	seer := &SuggestarrApprovalProfile{ServerID: &zero, ProfileID: &four, RootFolder: "/m"}
 	for name, tc := range map[string]struct {
 		ids []int
 		p   SuggestarrProfiles
@@ -373,11 +373,11 @@ func TestSuggestarrApproveWithProfileRefusesBadInput(t *testing.T) {
 		"duplicate":           {[]int{1, 1}, SuggestarrProfiles{Movie: seer}},
 		"non positive":        {[]int{0}, SuggestarrProfiles{Movie: seer}},
 		"no profile":          {[]int{1}, SuggestarrProfiles{}},
-		"seer missing folder": {[]int{1}, SuggestarrProfiles{Movie: &SuggestarrRequestProfile{ServerID: &zero, ProfileID: &four}}},
-		"seer with tags":      {[]int{1}, SuggestarrProfiles{Movie: &SuggestarrRequestProfile{ServerID: &zero, ProfileID: &four, RootFolder: "/m", Tags: []int{1}}}},
-		"arr missing profile": {[]int{1}, SuggestarrProfiles{TV: &SuggestarrRequestProfile{RootFolder: "/t"}}},
-		"arr with is4k":       {[]int{1}, SuggestarrProfiles{TV: &SuggestarrRequestProfile{ProfileID: &four, RootFolder: "/t", Is4K: &yes}}},
-		"empty profile":       {[]int{1}, SuggestarrProfiles{TV: &SuggestarrRequestProfile{}}},
+		"seer missing folder": {[]int{1}, SuggestarrProfiles{Movie: &SuggestarrApprovalProfile{ServerID: &zero, ProfileID: &four}}},
+		"seer with tags":      {[]int{1}, SuggestarrProfiles{Movie: &SuggestarrApprovalProfile{ServerID: &zero, ProfileID: &four, RootFolder: "/m", Tags: []int{1}}}},
+		"arr missing profile": {[]int{1}, SuggestarrProfiles{TV: &SuggestarrApprovalProfile{RootFolder: "/t"}}},
+		"arr with is4k":       {[]int{1}, SuggestarrProfiles{TV: &SuggestarrApprovalProfile{ProfileID: &four, RootFolder: "/t", Is4K: &yes}}},
+		"empty profile":       {[]int{1}, SuggestarrProfiles{TV: &SuggestarrApprovalProfile{}}},
 	} {
 		if _, err := SuggestarrApproveWithProfile(context.Background(), c, tc.ids, tc.p); err == nil {
 			t.Errorf("%s accepted", name)

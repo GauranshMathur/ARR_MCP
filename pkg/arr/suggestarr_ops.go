@@ -706,11 +706,11 @@ func SuggestarrCleanupLog(ctx context.Context, c *Client, limit int) (Suggestarr
 
 // --- approve with a request profile ---
 
-// SuggestarrRequestProfile picks where and how an approved suggestion is
+// SuggestarrApprovalProfile picks where and how an approved suggestion is
 // requested. Seerr form: serverId, profileId and rootFolder together, optionally
 // is4k and languageProfileId. Radarr or Sonarr form (no serverId): profileId and
 // rootFolder together, optionally tags.
-type SuggestarrRequestProfile struct {
+type SuggestarrApprovalProfile struct {
 	ServerID          *int   `json:"serverId,omitempty" jsonschema:"Seerr server id (0 is the first); makes this the Seerr form"`
 	ProfileID         *int   `json:"profileId,omitempty" jsonschema:"quality profile id on that server"`
 	RootFolder        string `json:"rootFolder,omitempty" jsonschema:"root folder path on that server"`
@@ -719,7 +719,7 @@ type SuggestarrRequestProfile struct {
 	Tags              []int  `json:"tags,omitempty" jsonschema:"Radarr/Sonarr tag ids; only without serverId"`
 }
 
-func (p *SuggestarrRequestProfile) validate(kind string) error {
+func (p *SuggestarrApprovalProfile) validate(kind string) error {
 	switch {
 	case p.ServerID != nil:
 		if p.ProfileID == nil || p.RootFolder == "" {
@@ -743,8 +743,8 @@ func (p *SuggestarrRequestProfile) validate(kind string) error {
 
 // SuggestarrProfiles holds a request profile per media type.
 type SuggestarrProfiles struct {
-	Movie *SuggestarrRequestProfile `json:"movie,omitempty"`
-	TV    *SuggestarrRequestProfile `json:"tv,omitempty"`
+	Movie *SuggestarrApprovalProfile `json:"movie,omitempty"`
+	TV    *SuggestarrApprovalProfile `json:"tv,omitempty"`
 }
 
 // SuggestarrApproved reports an approval.

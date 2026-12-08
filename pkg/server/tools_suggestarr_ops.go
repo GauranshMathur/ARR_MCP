@@ -63,8 +63,8 @@ type SuggestarrRunCleanupArgs struct {
 type SuggestarrApproveProfileArgs struct {
 	InstanceArg
 	IDs   []int                         `json:"ids" jsonschema:"1 to 100 suggestion ids awaiting approval, each once"`
-	Movie *arr.SuggestarrRequestProfile `json:"movie,omitempty" jsonschema:"profile for movie suggestions"`
-	TV    *arr.SuggestarrRequestProfile `json:"tv,omitempty" jsonschema:"profile for tv suggestions"`
+	Movie *arr.SuggestarrApprovalProfile `json:"movie,omitempty" jsonschema:"profile for movie suggestions"`
+	TV    *arr.SuggestarrApprovalProfile `json:"tv,omitempty" jsonschema:"profile for tv suggestions"`
 }
 
 // SuggestarrAISearchArgs is the input for suggestarr_ai_search.
