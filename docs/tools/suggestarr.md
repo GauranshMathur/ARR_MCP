@@ -157,7 +157,7 @@ administrator login. Each makes one fixed call. Verified against v3.6.0's source
 - Left out on purpose: the application log (unredacted lines), clearing the AI search's seen
   list or history, AI-search feedback, and the workflow routes the public action tool covers.
 
-# SuggestArr administration tools
+## Administration
 
 Accounts, settings and connection tests, on SuggestArr's web-UI routes under `/api`. Verified
 against v3.6.0's source. These need an **administrator** account.
@@ -185,7 +185,7 @@ the password of a new account, which goes in and is never returned or shown in a
 | `suggestarr_get_recap` — installation-wide recap, all time or one year | read |
 | `suggestarr_list_watched_history` — watched titles of the media user the account is linked to; paged here | read |
 
-## Settings the tools can read
+### Settings the tools can read
 
 **services**: `SELECTED_SERVICE`, `REQUEST_BACKEND`, `ARR_TAG_BY_USER`, `SEER_REQUEST_DELAY`, `TRAKT_SYNC_SEEN_FEEDBACK`, `PLEX_LIBRARIES`, `JELLYFIN_LIBRARIES`
 
@@ -201,7 +201,7 @@ Never returned: every API key, token and password; every `*_URL`; `SEER_USER_NAM
 the profile dictionaries; any key a later SuggestArr adds. A listed key is also withheld when its
 value is nested or text containing `://`.
 
-## Settings `suggestarr_update_setting` can write
+### Settings `suggestarr_update_setting` can write
 
 Flags take `true` or `false`, counts a whole number. Anything else is refused before a request.
 
@@ -217,7 +217,7 @@ tool), and enums whose values are not all known (`SELECTED_SERVICE`, `REQUEST_BA
 stored for a flag would read back as true. A `***` value is refused, since SuggestArr stores it
 literally for every key outside its 15 secrets.
 
-## Things to know
+### Things to know
 
 - Not built: `/config/fetch`, `/save`, `/reset`, `/export`, `/import`, `/complete-setup`, the database
   and TMDb/OMDb/MDBList tests, `/auth/*`, the recap prompt and preferences, watched-history writes
