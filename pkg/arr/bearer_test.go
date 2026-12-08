@@ -70,6 +70,7 @@ func fakeSuggestarr(t *testing.T) *suggestarrFake {
 		_, _ = w.Write([]byte(`{"data":{"username":"mcp","role":"admin"}}`))
 	}))
 	t.Cleanup(f.srv.Close)
+	forgetSessions(f.srv.URL)
 	return f
 }
 

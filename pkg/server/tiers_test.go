@@ -18,6 +18,8 @@ import (
 //     fresh suggestion; suggestarr_run_request_expiry declines Seerr requests;
 //     suggestarr_run_cleanup deletes media files; suggestarr_update_cleanup_settings can let the
 //     schedule do that unattended.
+//   - suggestarr_delete_user removes an account with its sessions, API keys and
+//     links; nothing restores it.
 func TestStateLosingToolsAreGatedAsDestructive(t *testing.T) {
 	qbit, _ := fakeQBitServer(t, `[]`)
 	baz, _ := fakeArr(t, `{"data":[]}`)
@@ -33,6 +35,7 @@ func TestStateLosingToolsAreGatedAsDestructive(t *testing.T) {
 		{"suggestarr_run_request_expiry", suggestarrCfg(sg.URL, permsFull)},
 		{"suggestarr_update_cleanup_settings", suggestarrCfg(sg.URL, permsFull)},
 		{"suggestarr_run_cleanup", suggestarrCfg(sg.URL, permsFull)},
+		{"suggestarr_delete_user", suggestarrCfg(sg.URL, permsFull)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.tool, func(t *testing.T) {
