@@ -322,3 +322,40 @@ func TestSuggestarrInstallationStatsNeverLeavesABreakdownNull(t *testing.T) {
 		t.Errorf("breakdowns = %+v, want empty maps, not nil", got)
 	}
 }
+
+// Live v3.6.0 sends RFC 1123 times on jobs, suggestions and requests, and
+// zoneless ISO times in the server's own zone on runs. The first kind is
+// unambiguous and is normalised; the second cannot be without knowing the
+// server's zone, so it is passed through.
+func TestSuggestarrTimesAreNormalisedWhereTheZoneIsKnown(t *testing.T) {
+	for in, want := range map[string]string{
+		"Sat, 05 Dec 2026 18:21:51 GMT": "2026-12-05T18:21:51Z",
+		"2026-12-07T00:02:06.684347":    "2026-12-07T00:02:06.684347",
+		"1999-03-30":                    "1999-03-30",
+		"":                              "",
+	} {
+		if got := suggestarrTime(in); got != want {
+			t.Errorf("suggestarrTime(%q) = %q, want %q", in, got, want)
+		}
+	}
+
+	c, _ := suggestarrWith(t, map[string]string{
+		"GET /api/v1/jobs/7": `{"data":{"id":7,"updated_at":"Sat, 05 Dec 2026 18:21:51 GMT"}}`,
+		"GET /api/v1/suggestions": `{"data":[{"id":1,"tmdb_id":"603","created_at":"Sat, 05 Dec 2026 18:21:51 GMT"}],
+			"meta":{"page":1,"per_page":25,"total":1,"pages":1}}`,
+		"GET /api/v1/requests": `{"data":[{"tmdb_id":"603","requested_at":"Sat, 05 Dec 2026 18:21:51 GMT","metadata":{}}],
+			"meta":{"page":1,"per_page":25,"total":1,"pages":1}}`,
+	})
+	job, err := SuggestarrGetJob(context.Background(), c, 7)
+	if err != nil || job.UpdatedAt != "2026-12-05T18:21:51Z" {
+		t.Errorf("job updatedAt = %q (%v)", job.UpdatedAt, err)
+	}
+	sg, err := SuggestarrListSuggestions(context.Background(), c, SuggestarrSuggestionQuery{})
+	if err != nil || sg.Suggestions[0].CreatedAt != "2026-12-05T18:21:51Z" {
+		t.Errorf("suggestion createdAt = %+v (%v)", sg.Suggestions, err)
+	}
+	rq, err := SuggestarrListRequests(context.Background(), c, SuggestarrRequestQuery{})
+	if err != nil || rq.Requests[0].RequestedAt != "2026-12-05T18:21:51Z" {
+		t.Errorf("request requestedAt = %+v (%v)", rq.Requests, err)
+	}
+}
