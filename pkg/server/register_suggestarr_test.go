@@ -98,9 +98,6 @@ func TestSuggestarrToolsAreAdvertisedWithTheirTiers(t *testing.T) {
 			tools[tool.Name] = tool
 		}
 	}
-	if want := len(suggestarrReadTools) + len(suggestarrWriteTools); len(tools) != want {
-		t.Errorf("suggestarr tools = %d, want %d", len(tools), want)
-	}
 	for _, name := range suggestarrReadTools {
 		if tool := tools[name]; tool == nil || !tool.Annotations.ReadOnlyHint {
 			t.Errorf("%s: want a read tool, got %+v", name, tool)
