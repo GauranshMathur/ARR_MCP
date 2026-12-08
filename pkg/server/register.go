@@ -24,6 +24,7 @@ func registerAll(s *Server) {
 	registerSuggestarr(s)
 	registerSuggestarrJobs(s)
 	registerSuggestarrOps(s)
+	registerSuggestarrAdmin(s)
 
 	registerOperations(s, "sonarr", arr.SonarrSpec, operationOpts{hasQueue: true})
 	registerOperations(s, "radarr", arr.RadarrSpec, operationOpts{hasQueue: true})
