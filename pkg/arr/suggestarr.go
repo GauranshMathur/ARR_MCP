@@ -532,11 +532,25 @@ var suggestarrActions = []string{"approve", "reject", "blacklist", "retry", "req
 // than suggestarrMaxActionIDs, a repeated id, or removeBlacklist with any
 // action other than request_again.
 func suggestarrValidateAction(action string, ids []int, removeBlacklist bool) error {
-	// TODO(gauransh): decide what is refused here and how each error reads.
-	// The caller is a model that corrects itself only from a specific message,
-	// so name the offending value and the valid ones. suggestarrActions,
-	// suggestarrMaxActionIDs and seerrOneOf are there to use.
-	// TestSuggestarrValidateAction says what must be refused.
+	if err := seerrOneOf("action", action, suggestarrActions...); err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return fmt.Errorf("ids is empty: give 1 to %d suggestion ids", suggestarrMaxActionIDs)
+	}
+	if len(ids) > suggestarrMaxActionIDs {
+		return fmt.Errorf("%d ids is too many: SuggestArr takes at most %d per call, so split them", len(ids), suggestarrMaxActionIDs)
+	}
+	seen := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		if seen[id] {
+			return fmt.Errorf("id %d is listed more than once: each id may appear once", id)
+		}
+		seen[id] = true
+	}
+	if removeBlacklist && action != "request_again" {
+		return fmt.Errorf("removeBlacklist only applies to request_again, not %s", action)
+	}
 	return nil
 }
 
