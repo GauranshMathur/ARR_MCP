@@ -84,6 +84,7 @@ func newDSM(t *testing.T) *dsmFake {
 		_, _ = w.Write([]byte(`{"success":true,"data":{}}`))
 	}))
 	t.Cleanup(f.srv.Close)
+	forgetSessions(f.srv.URL)
 	return f
 }
 

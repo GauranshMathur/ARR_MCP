@@ -376,3 +376,16 @@ func TestFormattedAuthHeaderKeyIsRedactedFromErrors(t *testing.T) {
 		t.Errorf("error %q lost the surrounding text", err)
 	}
 }
+
+// forgetSessions drops every cached login for a fake at url. The cache is keyed
+// by base URL and lives for the whole test binary, and the OS can hand a new
+// fake the port of a closed one, so without this a test sometimes starts with
+// another test's session and skips the login it asserts on.
+func forgetSessions(url string) {
+	sessions.Range(func(k, _ any) bool {
+		if key, ok := k.(string); ok && strings.HasPrefix(key, url+"\x00") {
+			sessions.Delete(k)
+		}
+		return true
+	})
+}

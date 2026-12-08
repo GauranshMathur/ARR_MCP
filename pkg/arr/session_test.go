@@ -68,6 +68,7 @@ func fakeQBit(t *testing.T) *qbitFake {
 		_, _ = w.Write([]byte("v5.1.2"))
 	}))
 	t.Cleanup(f.srv.Close)
+	forgetSessions(f.srv.URL)
 	return f
 }
 
