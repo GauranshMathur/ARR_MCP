@@ -1,4 +1,4 @@
-# SuggestArr — build and live-test plan
+# SuggestArr — build plan
 
 Status: proposal · 2026-12-07 · SuggestArr v3.6.0 · companion to `suggestarr-design.md`
 
@@ -75,51 +75,11 @@ Discord interactions, webhooks, Prometheus metrics, per-user OpenAI key.
 4. **They merge one at a time** (one release each). The only rebase is the tool count in
    `README.md` and the one `registerAll` line.
 
-## 3. What the homelab session is asked for
+## 3. Live checks
 
-### Once, before any live test (needs Gauransh's go-ahead in the session's tab)
-
-1. **Account.** A dedicated SuggestArr administrator, e.g. `arr-mcp`, long random password.
-   `SUGGESTARR_URL`, `SUGGESTARR_USERNAME`, `SUGGESTARR_PASSWORD` in
-   `~/.config/homelab/services.env`. Reply with variable names only. *(already requested)*
-2. **Scratch config.** `~/.config/homelab/arr-mcp-suggestarr-test.yaml` holding **only** the
-   `suggestarr` service, `permissions.mode: full`. The live config is `confirm` with
-   `fallback: deny`, so a stdio probe cannot run any write through it. Limiting the file to
-   SuggestArr keeps the unprompted access to one service.
-3. **Test job.** One job named `mcp-test-discover`: discover, movies, `max_results` 2,
-   **manual delivery**, no schedule. Its suggestions wait for approval, so nothing reaches
-   Seerr. Slice 1 needs it to exist; from slice 2 the tools create and delete it themselves.
-4. **Standing go-ahead** for the matrix below, limited to objects named `mcp-test-*`, so each
-   slice does not wait for a fresh approval.
-5. **Seerr back up** (the `jellyseerr` pod is stuck in `ContainerCreating`). Only the
-   approve-to-Seerr check waits on it.
-
-### Per slice: one message, one reply
-
-I send the branch name, the build command, the ordered tool calls with the expected result of
-each, and the clean-up steps. The session builds the branch, runs the calls over stdio against
-the scratch config, and replies with one table: tool, pass or fail, and the error text of any
-failure. I ask to be notified when it goes idle instead of polling.
-
-## 4. Live test matrix
-
-Rules for every slice: only `mcp-test-*` objects are created, changed or deleted; nothing
-real is approved, expired or cleaned up; every created object is removed at the end.
-
-| Slice | Run live | Not run live |
-|---|---|---|
-| 1 | `--check` with the right and a wrong password; every read tool; `preview_job` and `run_job` on the test job, then `get_run` until final; `reject`, `request_again`, `blacklist`, `request_again` + `removeBlacklist` on a test suggestion; one call 16 minutes after another to see the re-login | `approve` end to end, until Seerr is up, then once on a test suggestion Gauransh picks |
-| 2 | create `mcp-test-job`, get, update (rename and one filter), disable, enable, run, delete; every read tool; `verify_list` and `preview_list` on a public list | `run_all_jobs` (starts every real job); `import_list` unless Gauransh names a list |
-| 3 | blacklist list and remove on the test title; feedback set and clear; expiry and cleanup **with `dry_run` only**, then their logs; replacement check; AI search query once; logs; health | expiry and cleanup without `dry_run`; `ai_search_request` (it sends to Seerr) |
-| 4 | create, update and delete a user `mcp-test-user`; get each allowlisted settings section and confirm no secret appears; set log level and set it back; each integration test | any settings write other than log level, until Gauransh names one setting to change and restore |
-
-Everything in "Not run live" is covered by unit tests against shapes read from the source,
-and is listed as unverified in its PR.
-
-## 5. Decisions needed from Gauransh
-
-1. Approve the five one-time items in section 3.
-2. Slice 4 watched history and recap act on the signed-in account, which is the MCP's own.
-   Keep them, or drop them if that account has no media user linked.
-3. Parallel building in section 2 uses three background agents per phase. Confirm, or build
-   the slices one after another.
+Every slice is checked against a live instance before the next one builds on it. Only
+objects named `mcp-test-*` are created, changed or deleted, nothing real is approved,
+expired or cleaned up, and every created object is removed at the end. Request expiry and
+cleanup are run with `dry_run` only. `run_all_jobs`, `ai_search_request`, real approvals and
+settings writes other than the log level are not run live; they are covered by unit tests
+against shapes read from the source and listed as unverified in their pull requests.

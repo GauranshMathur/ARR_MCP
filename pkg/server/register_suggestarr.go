@@ -109,7 +109,7 @@ func registerSuggestarr(s *Server) {
 	register(s, svc, spec, toolMeta{
 		name: "suggestarr_preview_job",
 		description: "Dry-run a SuggestArr job and list the titles it would suggest. Nothing is requested, but the " +
-			"job's lookups run for real, including any AI provider it uses, and it can take a while. " +
+			"job's lookups run for real, including any AI provider it uses, and it can take minutes. " +
 			"SuggestArr allows 10 previews a minute." + text,
 		access: AccessWrite,
 	}, func(ctx context.Context, c *arr.Client, in SuggestarrJobIDArgs) (arr.SuggestarrPreview, error) {
@@ -128,10 +128,12 @@ func registerSuggestarr(s *Server) {
 
 	register(s, svc, spec, toolMeta{
 		name: "suggestarr_suggestion_action",
-		description: "Decide up to 100 SuggestArr suggestions at once. approve sends them to Seerr; reject drops " +
-			"them; blacklist rejects them and stops the title being suggested again; retry resends failed ones; " +
-			"request_again revives rejected ones, and with removeBlacklist also takes the title off the blacklist. " +
-			"updated counts the suggestions the action applied to. SuggestArr allows 20 actions a minute.",
+		description: "Decide up to 100 SuggestArr suggestions at once. approve, reject and blacklist apply to " +
+			"suggestions awaiting approval: approve queues them for Seerr, reject drops them, blacklist rejects " +
+			"them and stops the title being suggested again. retry requeues failed ones. request_again queues " +
+			"rejected ones for Seerr, blacklisted included, cancels an alternative that was queued in their " +
+			"place, and with removeBlacklist also takes the title off the blacklist. A suggestion in any other " +
+			"state is skipped; updated counts the ones that changed. SuggestArr allows 20 actions a minute.",
 		access: AccessWrite,
 	}, func(ctx context.Context, c *arr.Client, in SuggestarrActionArgs) (arr.SuggestarrActionResult, error) {
 		return arr.SuggestarrSuggestionAction(ctx, c, in.Action, in.IDs, in.RemoveBlacklist)

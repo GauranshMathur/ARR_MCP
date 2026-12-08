@@ -38,8 +38,12 @@ and at most 100.
 - **A preview requests nothing but is not free.** It runs the job's real lookups, including
   any AI provider the job uses, which is why it is a write tool.
 - **`updated` can be lower than the ids you sent.** An action applies only to suggestions in
-  a state it fits: `approve` and `reject` to ones awaiting approval, `retry` to failed ones,
-  `request_again` to rejected ones.
+  the state it fits and skips the rest: `approve`, `reject` and `blacklist` to ones awaiting
+  approval, `retry` to failed ones, `request_again` to rejected ones, blacklisted included.
+- **`request_again` is a request.** It queues the title for Seerr and cancels an alternative
+  SuggestArr had queued in its place.
+- **A delivery in a run is the same record as a suggestion**, so a delivery's id can be given
+  to `suggestarr_suggestion_action`.
 - **Blacklist is reversible.** `request_again` with `removeBlacklist` takes the title off the
   blacklist and queues it again.
 - **SuggestArr limits callers**: 5 run starts, 10 previews and 20 suggestion actions a
