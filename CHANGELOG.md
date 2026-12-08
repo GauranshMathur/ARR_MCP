@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.22.0](https://github.com/GauranshMathur/ARR_MCP/compare/v1.21.0...v1.22.0) (2026-12-08)
+
+
+### Features
+
+* **suggestarr:** add administration calls for users, settings, tests and recap ([9e5d244](https://github.com/GauranshMathur/ARR_MCP/commit/9e5d24424f9c9e106a9c280aed2d11d307c57105))
+* **suggestarr:** add administration tools for users, settings and connection tests ([826c1e5](https://github.com/GauranshMathur/ARR_MCP/commit/826c1e5e7cb968d0b80b5329250de7a4a7ef3335))
+
+
+### Documentation
+
+* **suggestarr:** document the administration tools and close out the scope notes ([fe652f6](https://github.com/GauranshMathur/ARR_MCP/commit/fe652f689c8be66f56715936236a622b498410f6))
+* **suggestarr:** nest the administration section under the service page ([2151667](https://github.com/GauranshMathur/ARR_MCP/commit/2151667306ed73d36eacaa0249c8511f8716abc3))
+
 ## [1.21.0](https://github.com/GauranshMathur/ARR_MCP/compare/v1.20.0...v1.21.0) (2026-12-08)
 
 
