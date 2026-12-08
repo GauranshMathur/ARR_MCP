@@ -172,9 +172,9 @@ the password of a new account, which goes in and is never returned or shown in a
 | Tool | Access |
 |---|---|
 | `suggestarr_list_users` — accounts: role, active, tabs, AI permission, Seerr user, linked media accounts; no hash, token or address | read |
-| `suggestarr_create_user` — new account with username, password (8+ characters) and role | write |
-| `suggestarr_update_user` — role, active, AI permission, Seerr user, visible tabs; not the calling account, not the last admin | write |
-| `suggestarr_set_user_permissions` — AI permission, Seerr user, visible tabs | write |
+| `suggestarr_create_user` — new account with username, password (8+ characters) and role | destructive |
+| `suggestarr_update_user` — role, active, AI permission, Seerr user, visible tabs; not the calling account, not the last admin | destructive |
+| `suggestarr_set_user_permissions` — AI permission, Seerr user, visible tabs | destructive |
 | `suggestarr_link_user` — link a media-server user (jellyfin, plex, emby); replaces the old link | write |
 | `suggestarr_delete_user` — hard delete; sessions, API keys, links, feedback, search history go with it | destructive |
 | `suggestarr_list_setting_sections` — the four sections and their key counts | read |
@@ -221,6 +221,10 @@ literally for every key outside its 15 secrets.
 
 ### Things to know
 
+- **Creating an account, changing a role and granting permissions ask first.** They are
+  gated like deletes, although they lose nothing, because with the default
+  `confirmScope: destructive` a write runs without asking, and these hand out access: a new
+  admin, or a user promoted to one.
 - **Section key counts differ.** `suggestarr_list_setting_sections` counts the keys SuggestArr
   lists for a section; the section itself comes back with more, so `count` plus `withheld`
   from `suggestarr_get_settings` is larger. Nothing extra is returned.

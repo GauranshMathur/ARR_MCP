@@ -20,6 +20,11 @@ import (
 //     schedule do that unattended.
 //   - suggestarr_delete_user removes an account with its sessions, API keys and
 //     links; nothing restores it.
+//
+// The same gate covers tools that hand out access, because that default would
+// otherwise let a model create an administrator, or promote a user to one,
+// without anyone being asked: suggestarr_create_user, suggestarr_update_user and
+// suggestarr_set_user_permissions.
 func TestStateLosingToolsAreGatedAsDestructive(t *testing.T) {
 	qbit, _ := fakeQBitServer(t, `[]`)
 	baz, _ := fakeArr(t, `{"data":[]}`)
@@ -36,6 +41,9 @@ func TestStateLosingToolsAreGatedAsDestructive(t *testing.T) {
 		{"suggestarr_update_cleanup_settings", suggestarrCfg(sg.URL, permsFull)},
 		{"suggestarr_run_cleanup", suggestarrCfg(sg.URL, permsFull)},
 		{"suggestarr_delete_user", suggestarrCfg(sg.URL, permsFull)},
+		{"suggestarr_create_user", suggestarrCfg(sg.URL, permsFull)},
+		{"suggestarr_update_user", suggestarrCfg(sg.URL, permsFull)},
+		{"suggestarr_set_user_permissions", suggestarrCfg(sg.URL, permsFull)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.tool, func(t *testing.T) {
