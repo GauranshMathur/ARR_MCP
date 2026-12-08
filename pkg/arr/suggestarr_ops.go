@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -27,6 +28,9 @@ const (
 	suggestarrMaxReasonText = 500
 	suggestarrMaxQuery      = 500
 	suggestarrMaxAIResults  = 24
+	// suggestarrRunTimeout bounds the runs, which answer only when finished: the
+	// season follow-up alone may read play history for up to ten minutes.
+	suggestarrRunTimeout = 11 * time.Minute
 )
 
 var (
@@ -279,7 +283,7 @@ type SuggestarrExpiryResult struct {
 // have waited longer than its expiry setting. dryRun is always sent, true when
 // nil, because omitting it makes SuggestArr use its own saved setting.
 func SuggestarrRunRequestExpiry(ctx context.Context, c *Client, dryRun *bool) (SuggestarrExpiryResult, error) {
-	body, err := c.Post(ctx, "/automation/requests/expiry/run", map[string]bool{"dry_run": dryRunOrTrue(dryRun)})
+	body, err := c.WithTimeout(suggestarrRunTimeout).Post(ctx, "/automation/requests/expiry/run", map[string]bool{"dry_run": dryRunOrTrue(dryRun)})
 	if err != nil {
 		return SuggestarrExpiryResult{}, err
 	}
@@ -327,7 +331,7 @@ type SuggestarrReplacementResult struct {
 // SuggestarrRunReplacementCheck looks for Seerr requests that were rejected and
 // asks the originating job for one alternative each. It has no dry run.
 func SuggestarrRunReplacementCheck(ctx context.Context, c *Client) (SuggestarrReplacementResult, error) {
-	body, err := c.Post(ctx, "/automation/requests/replacements/run", nil)
+	body, err := c.WithTimeout(suggestarrRunTimeout).Post(ctx, "/automation/requests/replacements/run", nil)
 	if err != nil {
 		return SuggestarrReplacementResult{}, err
 	}
@@ -367,7 +371,7 @@ type SuggestarrFollowupResult struct {
 // SuggestarrRunSeasonFollowup requests the next season of shows viewers are
 // nearly done with, immediately. It has no dry run.
 func SuggestarrRunSeasonFollowup(ctx context.Context, c *Client) (SuggestarrFollowupResult, error) {
-	body, err := c.Post(ctx, "/automation/season-followup/run", nil)
+	body, err := c.WithTimeout(suggestarrRunTimeout).Post(ctx, "/automation/season-followup/run", nil)
 	if err != nil {
 		return SuggestarrFollowupResult{}, err
 	}
@@ -608,7 +612,7 @@ func SuggestarrRunCleanup(ctx context.Context, c *Client, dryRun *bool, confirmL
 	if confirmLarge && dry {
 		return SuggestarrCleanupResult{}, errors.New("confirmLarge only applies to a real run: set dryRun to false, right after a run answered blocked_large_run")
 	}
-	body, err := c.Post(ctx, "/cleanup/run", map[string]bool{"dry_run": dry, "confirm_large": confirmLarge})
+	body, err := c.WithTimeout(suggestarrRunTimeout).Post(ctx, "/cleanup/run", map[string]bool{"dry_run": dry, "confirm_large": confirmLarge})
 	if err != nil {
 		return SuggestarrCleanupResult{}, err
 	}
@@ -707,12 +711,12 @@ func SuggestarrCleanupLog(ctx context.Context, c *Client, limit int) (Suggestarr
 // is4k and languageProfileId. Radarr or Sonarr form (no serverId): profileId and
 // rootFolder together, optionally tags.
 type SuggestarrRequestProfile struct {
-	ServerID          *int   `json:"serverId,omitempty"`
-	ProfileID         *int   `json:"profileId,omitempty"`
-	RootFolder        string `json:"rootFolder,omitempty"`
-	Is4K              *bool  `json:"is4k,omitempty"`
-	LanguageProfileID *int   `json:"languageProfileId,omitempty"`
-	Tags              []int  `json:"tags,omitempty"`
+	ServerID          *int   `json:"serverId,omitempty" jsonschema:"Seerr server id (0 is the first); makes this the Seerr form"`
+	ProfileID         *int   `json:"profileId,omitempty" jsonschema:"quality profile id on that server"`
+	RootFolder        string `json:"rootFolder,omitempty" jsonschema:"root folder path on that server"`
+	Is4K              *bool  `json:"is4k,omitempty" jsonschema:"Seerr form only"`
+	LanguageProfileID *int   `json:"languageProfileId,omitempty" jsonschema:"Seerr form only"`
+	Tags              []int  `json:"tags,omitempty" jsonschema:"Radarr/Sonarr tag ids; only without serverId"`
 }
 
 func (p *SuggestarrRequestProfile) validate(kind string) error {

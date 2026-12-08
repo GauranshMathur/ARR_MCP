@@ -23,6 +23,7 @@ func registerAll(s *Server) {
 	registerSynology(s)
 	registerSuggestarr(s)
 	registerSuggestarrJobs(s)
+	registerSuggestarrOps(s)
 
 	registerOperations(s, "sonarr", arr.SonarrSpec, operationOpts{hasQueue: true})
 	registerOperations(s, "radarr", arr.RadarrSpec, operationOpts{hasQueue: true})

@@ -14,9 +14,14 @@ import (
 //     every tag they carry; the old tags are not recorded anywhere.
 //   - bazarr_modify_subtitle rewrites the subtitle file in place, so a bad result means
 //     downloading it again.
+//   - suggestarr_remove_blacklist_entry drops a blacklist entry that returns only by blacklisting a
+//     fresh suggestion; suggestarr_run_request_expiry declines Seerr requests;
+//     suggestarr_run_cleanup deletes media files; suggestarr_update_cleanup_settings can let the
+//     schedule do that unattended.
 func TestStateLosingToolsAreGatedAsDestructive(t *testing.T) {
 	qbit, _ := fakeQBitServer(t, `[]`)
 	baz, _ := fakeArr(t, `{"data":[]}`)
+	sg, _ := suggestarrUpstream(t, nil)
 
 	cases := []struct {
 		tool string
@@ -24,6 +29,10 @@ func TestStateLosingToolsAreGatedAsDestructive(t *testing.T) {
 	}{
 		{"qbittorrent_remove_tags", qbitCfg(qbit.URL, permsFull)},
 		{"bazarr_modify_subtitle", bazarrCfg(baz.URL, permsFull)},
+		{"suggestarr_remove_blacklist_entry", suggestarrCfg(sg.URL, permsFull)},
+		{"suggestarr_run_request_expiry", suggestarrCfg(sg.URL, permsFull)},
+		{"suggestarr_update_cleanup_settings", suggestarrCfg(sg.URL, permsFull)},
+		{"suggestarr_run_cleanup", suggestarrCfg(sg.URL, permsFull)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.tool, func(t *testing.T) {
