@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.20.0](https://github.com/GauranshMathur/ARR_MCP/compare/v1.19.1...v1.20.0) (2026-12-08)
+
+
+### Features
+
+* **suggestarr:** add job-management calls over the /api/jobs routes ([f359820](https://github.com/GauranshMathur/ARR_MCP/commit/f359820786b987cb5fc6ee75b4dafa27c0278b73))
+* **suggestarr:** add the job-management tools ([fd7d9ba](https://github.com/GauranshMathur/ARR_MCP/commit/fd7d9baaab5a4681a68c34beab52a1afca9a1074))
+
+
+### Documentation
+
+* **suggestarr:** document the job-management tools ([cd2807f](https://github.com/GauranshMathur/ARR_MCP/commit/cd2807fd039c3ebddfb687fc0b62cb895324def9))
+
 ## [1.19.1](https://github.com/GauranshMathur/ARR_MCP/compare/v1.19.0...v1.19.1) (2026-12-08)
 
 
