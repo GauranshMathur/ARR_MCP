@@ -329,3 +329,39 @@ func TestEnvFallbackIgnoresSynologyMissingPassword(t *testing.T) {
 		t.Errorf("synology configured without a password: %+v", c.Services["synology"])
 	}
 }
+
+// SuggestArr's web-UI routes take only a login, never an API key, so the
+// service is configured with a username and password.
+func TestSuggestarrIsKnownAndBuildsFromEnv(t *testing.T) {
+	t.Setenv("SUGGESTARR_URL", "http://sg:5000")
+	t.Setenv("SUGGESTARR_USERNAME", "mcp")
+	t.Setenv("SUGGESTARR_PASSWORD", "from-the-environment")
+
+	c, err := Load("")
+	if err != nil {
+		t.Fatalf("Load returned error: %v", err)
+	}
+	inst, err := c.Resolve("suggestarr", "")
+	if err != nil {
+		t.Fatalf("Resolve returned error: %v", err)
+	}
+	if inst.URL != "http://sg:5000" || inst.Username != "mcp" || inst.Password != "from-the-environment" {
+		t.Errorf("instance = %+v, want url, username and password from the environment", inst)
+	}
+	if got := CredentialKindFor("suggestarr"); got != CredentialUserPass {
+		t.Errorf("CredentialKindFor(suggestarr) = %v, want CredentialUserPass", got)
+	}
+}
+
+func TestSuggestarrRejectsAnAPIKey(t *testing.T) {
+	p := writeCfg(t, `
+services:
+  suggestarr:
+    - name: main
+      url: http://sg:5000
+      apiKey: sarr_1_secret
+`)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "username and password, not apiKey") {
+		t.Fatalf("error = %v, want the apiKey refused", err)
+	}
+}

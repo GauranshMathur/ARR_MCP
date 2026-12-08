@@ -20,10 +20,12 @@ var BazarrSpec = ServiceSpec{
 }
 ```
 
-Five auth schemes exist: `AuthHeaderKey` (the \*arr apps, Bazarr, Seerr, Jellyfin and Jellystat, Jellyfin
+Six auth schemes exist: `AuthHeaderKey` (the \*arr apps, Bazarr, Seerr, Jellyfin and Jellystat, Jellyfin
 setting `AuthHeaderFormat` to wrap the key as `MediaBrowser Token="%s"`), `AuthBasic`
 (NZBGet), `AuthSession` (qBittorrent's form login, with the session cookie cached per
-instance and refreshed once on a 403), `AuthNone` (Maintainerr) and `AuthDSM` (Synology's
-form login, with the session id cached per instance and sent as a form field).
+instance and refreshed once on a 403), `AuthNone` (Maintainerr), `AuthDSM` (Synology's
+form login, with the session id cached per instance and sent as a form field) and
+`AuthBearerLogin` (SuggestArr's JSON login, with the access token cached per instance, sent
+as a bearer token and refreshed once on a 401).
 
 Releases are cut by [release-please](https://github.com/googleapis/release-please): conventional commits on `main` accumulate into a version-bump PR, and merging it tags the release and publishes multi-arch images to GHCR. Images are Trivy-scanned **before** push, so a vulnerable tag is never publicly pullable.

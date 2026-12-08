@@ -38,6 +38,11 @@ to administrators), so its password is full control of the NAS: treat it that wa
 not use 2-factor authentication, because there is nobody to type a code. See
 [Synology](tools/synology.md) before pointing ARR-MCP at a NAS.
 
+SuggestArr (default port 5000) takes the username and password of a SuggestArr account, not
+an API key: SuggestArr accepts a key only on its public API, and ARR-MCP signs in the way the
+web UI does. **Make it an administrator**, or the tools see only what that account owns, and
+make it a dedicated account so it can be disabled without touching yours.
+
 Every one of these is a *full-access* credential for that application. ARR-MCP never
 needs more than one credential per instance, and the [permission model](permissions.md) is
 what narrows down what the model can actually do with it.
@@ -86,6 +91,9 @@ JELLYSTAT_API_KEY=...
 SYNOLOGY_URL=http://192.168.10.30:5000
 SYNOLOGY_USERNAME=...
 SYNOLOGY_PASSWORD=...
+SUGGESTARR_URL=http://192.168.10.31:5000
+SUGGESTARR_USERNAME=...
+SUGGESTARR_PASSWORD=...
 ```
 
 A service is configured only when **all** its variables are set; setting just some of
@@ -121,14 +129,14 @@ sonarr_search_series{query: "Severance", instance: "anime"}
 Rules the loader enforces at startup, so a mistake never surfaces mid-conversation:
 
 - Every instance needs a `name`, a `url` and its credential: an `apiKey` for the \*arr
-  services, Bazarr, Seerr, Jellyfin and Jellystat, a `username` and `password` for `qbittorrent`, `nzbget` and `synology`, and
+  services, Bazarr, Seerr, Jellyfin and Jellystat, a `username` and `password` for `qbittorrent`, `nzbget`, `synology` and `suggestarr`, and
   nothing for `maintainerr`, which has no authentication. Supplying the wrong kind is an
   error, not a silent fallback.
 - Instance names must be unique within a service, and at most one may be `default`.
 - With several instances and no `default`, a tool call that omits `instance` fails with a
   message listing the valid names — it does not silently pick the first one.
 - Only `sonarr`, `radarr`, `prowlarr`, `bazarr`, `qbittorrent`, `nzbget`, `maintainerr`,
-  `seerr`, `jellyfin`, `jellystat` and `synology` are accepted;
+  `seerr`, `jellyfin`, `jellystat`, `synology` and `suggestarr` are accepted;
   anything else is rejected rather than ignored, so a typo like `sonar:` is caught
   immediately.
 

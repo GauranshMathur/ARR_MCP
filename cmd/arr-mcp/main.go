@@ -30,6 +30,7 @@ var specs = map[string]arr.ServiceSpec{
 	"jellyfin":    arr.JellyfinSpec,
 	"jellystat":   arr.JellystatSpec,
 	"synology":    arr.SynologySpec,
+	"suggestarr":  arr.SuggestarrSpec,
 }
 
 func main() {

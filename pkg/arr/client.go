@@ -33,6 +33,10 @@ const (
 	// AuthDSM logs in through Synology DSM's SYNO.API.Auth and sends the
 	// session id as a `_sid` form field on every call. See synoCall.
 	AuthDSM
+	// AuthBearerLogin exchanges username and password for a short-lived access
+	// token with a JSON login, then sends it as a bearer token. SuggestArr's
+	// internal API works this way; it accepts an API key only under /api/v1.
+	AuthBearerLogin
 )
 
 // ServiceSpec describes how one service exposes its API. Keeping the base path
@@ -106,6 +110,11 @@ var (
 		Name: "jellystat", BasePath: "", StatusPath: "/stats/getLibraryOverview",
 		Auth: AuthHeaderKey, AuthHeader: "X-Api-Token",
 	}
+	// SuggestarrSpec describes SuggestArr. Its public API sits under /api/v1 and
+	// the routes its web UI uses under /api, so the base path is /api. The
+	// status path is /v1/me because /v1/status answers without credentials and
+	// so would not prove the login works.
+	SuggestarrSpec = ServiceSpec{Name: "suggestarr", BasePath: "/api", StatusPath: "/v1/me", Auth: AuthBearerLogin}
 )
 
 // defaultTimeout bounds ordinary reads and fire-and-forget commands.
@@ -185,7 +194,7 @@ func (c *Client) authorize(req *http.Request) {
 		req.Header.Set(header, value)
 	case AuthBasic:
 		req.SetBasicAuth(c.creds.Username, c.creds.Password)
-	case AuthNone, AuthSession, AuthDSM:
+	case AuthNone, AuthSession, AuthDSM, AuthBearerLogin:
 	}
 }
 
@@ -263,8 +272,11 @@ const formContentType = "application/x-www-form-urlencoded"
 // bypasses authentication for this client answers Ok. without a cookie, which
 // is accepted as an empty session.
 func (c *Client) login(ctx context.Context) (string, error) {
-	if c.spec.Auth == AuthDSM {
+	switch c.spec.Auth {
+	case AuthDSM:
 		return c.synoLogin(ctx)
+	case AuthBearerLogin:
+		return c.bearerLogin(ctx)
 	}
 	target, err := c.resolve("/auth/login", nil)
 	if err != nil {
@@ -295,6 +307,38 @@ func (c *Client) login(ctx context.Context) (string, error) {
 	return "", nil
 }
 
+// bearerLogin exchanges username and password for an access token with a JSON
+// login. The refresh cookie that comes with it is ignored: when the token
+// expires the client simply logs in again.
+func (c *Client) bearerLogin(ctx context.Context) (string, error) {
+	target, err := c.resolve("/auth/login", nil)
+	if err != nil {
+		return "", err
+	}
+	payload, err := json.Marshal(map[string]string{"username": c.creds.Username, "password": c.creds.Password})
+	if err != nil {
+		return "", fmt.Errorf("encoding %s login: %w", c.spec.Name, err)
+	}
+	resp, err := c.send(ctx, http.MethodPost, target, payload, "application/json", "")
+	if err != nil {
+		return "", err
+	}
+	if resp.status >= 400 {
+		return "", &StatusError{
+			Service: c.spec.Name + " login",
+			Status:  resp.status,
+			Body:    c.redact(strings.TrimSpace(string(resp.body))),
+		}
+	}
+	var out struct {
+		AccessToken string `json:"access_token"`
+	}
+	if err := json.Unmarshal(resp.body, &out); err != nil || out.AccessToken == "" {
+		return "", fmt.Errorf("%s login failed: the answer carried no access token", c.spec.Name)
+	}
+	return out.AccessToken, nil
+}
+
 // response is what send returns before status handling.
 type response struct {
 	status  int
@@ -319,6 +363,9 @@ func (c *Client) send(ctx context.Context, method, target string, payload []byte
 		req.Header.Set("Content-Type", contentType)
 	}
 	c.authorize(req)
+	if c.spec.Auth == AuthBearerLogin && sid != "" {
+		req.Header.Set("Authorization", "Bearer "+sid)
+	}
 	if c.spec.Auth == AuthSession {
 		req.Header.Set("Referer", c.baseURL)
 		req.Header.Set("Origin", c.baseURL)
@@ -357,7 +404,7 @@ const minRedactable = 8
 // id this instance has held, so no caller has to remember to name them.
 func (c *Client) redact(s string) string {
 	secrets := []string{c.creds.APIKey, c.creds.Password}
-	if c.spec.Auth == AuthSession || c.spec.Auth == AuthDSM {
+	if c.spec.Auth == AuthSession || c.spec.Auth == AuthDSM || c.spec.Auth == AuthBearerLogin {
 		secrets = append(secrets, c.session().known()...)
 	}
 	// Longest first, so a secret that contains another is not left half-masked.
@@ -455,16 +502,26 @@ func (c *Client) do(ctx context.Context, method, path string, body any, q Query)
 
 // transmit resolves the path, attaches session state when the spec needs it,
 // and turns error statuses into errors. A session-authenticated request that
-// comes back 403 logs in again and is retried once, because qBittorrent
-// expires sessions silently.
+// comes back 403 (or 401, for a bearer token) logs in again and is retried
+// once, because sessions and tokens expire without notice.
 func (c *Client) transmit(ctx context.Context, method, path string, payload []byte, contentType string, q Query) ([]byte, error) {
 	target, err := c.resolve(path, q)
 	if err != nil {
 		return nil, err
 	}
 
+	// expired is the status that means the cached session is no longer good:
+	// qBittorrent answers 403, a service taking a bearer token answers 401.
+	expired := 0
+	switch c.spec.Auth {
+	case AuthSession:
+		expired = http.StatusForbidden
+	case AuthBearerLogin:
+		expired = http.StatusUnauthorized
+	}
+
 	var sid string
-	if c.spec.Auth == AuthSession {
+	if expired != 0 {
 		if sid, err = c.ensureSession(ctx, "", false); err != nil {
 			return nil, err
 		}
@@ -474,7 +531,7 @@ func (c *Client) transmit(ctx context.Context, method, path string, payload []by
 	if err != nil {
 		return nil, err
 	}
-	if resp.status == http.StatusForbidden && c.spec.Auth == AuthSession {
+	if expired != 0 && resp.status == expired {
 		if sid, err = c.ensureSession(ctx, sid, true); err != nil {
 			return nil, err
 		}

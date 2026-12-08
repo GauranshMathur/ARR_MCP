@@ -49,7 +49,7 @@ const (
 
 // KnownServices lists the services this build can expose tools for. Config
 // referencing anything else is rejected rather than silently ignored.
-var KnownServices = []string{"sonarr", "radarr", "prowlarr", "bazarr", "qbittorrent", "nzbget", "maintainerr", "seerr", "jellyfin", "jellystat", "synology"}
+var KnownServices = []string{"sonarr", "radarr", "prowlarr", "bazarr", "qbittorrent", "nzbget", "maintainerr", "seerr", "jellyfin", "jellystat", "synology", "suggestarr"}
 
 // CredentialKind says which secret fields a service authenticates with.
 type CredentialKind int
@@ -70,6 +70,7 @@ var serviceCredentials = map[string]CredentialKind{
 	"qbittorrent": CredentialUserPass,
 	"nzbget":      CredentialUserPass,
 	"synology":    CredentialUserPass,
+	"suggestarr":  CredentialUserPass,
 	"maintainerr": CredentialNone,
 }
 
