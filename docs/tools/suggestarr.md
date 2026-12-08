@@ -45,6 +45,8 @@ and at most 100.
   SuggestArr had queued in its place.
 - **A delivery in a run is the same record as a suggestion**, so a delivery's id can be given
   to `suggestarr_suggestion_action`.
+- **A listing shows every status unless you filter.** SuggestArr's own default is only the
+  suggestions awaiting approval; `suggestarr_list_suggestions` asks for all of them.
 - **Blacklist is reversible.** `request_again` with `removeBlacklist` takes the title off the
   blacklist and queues it again.
 - **SuggestArr limits callers**: 5 run starts, 10 previews and 20 suggestion actions a
@@ -219,6 +221,9 @@ literally for every key outside its 15 secrets.
 
 ### Things to know
 
+- **Section key counts differ.** `suggestarr_list_setting_sections` counts the keys SuggestArr
+  lists for a section; the section itself comes back with more, so `count` plus `withheld`
+  from `suggestarr_get_settings` is larger. Nothing extra is returned.
 - Not built: `/config/fetch`, `/save`, `/reset`, `/export`, `/import`, `/complete-setup`, the database
   and TMDb/OMDb/MDBList tests, `/auth/*`, the recap prompt and preferences, watched-history writes
   and search, and the Plex, Trakt and Simkl flows.
