@@ -125,9 +125,10 @@ func registerJellyfin(s *Server) {
 	})
 
 	register(s, svc, spec, toolMeta{
-		name:        "jellyfin_list_tasks",
-		description: "List Jellyfin's scheduled tasks with their state and how the last run ended.",
-		access:      AccessRead,
+		name: "jellyfin_list_tasks",
+		description: "List Jellyfin's scheduled tasks with their state, their schedule (triggers, each also " +
+			"in words) and how the last run ended. A task with no triggers runs only when started by hand.",
+		access: AccessRead,
 	}, func(ctx context.Context, c *arr.Client, _ EmptyArgs) (JellyfinTaskList, error) {
 		tasks, err := arr.JellyfinListTasks(ctx, c)
 		return JellyfinTaskList{Tasks: tasks, Count: len(tasks)}, err
@@ -174,6 +175,19 @@ func registerJellyfin(s *Server) {
 	}, func(ctx context.Context, c *arr.Client, in JellyfinTaskArgs) (JellyfinQueued, error) {
 		err := arr.JellyfinRunTask(ctx, c, in.TaskID)
 		return JellyfinQueued{Action: "run_task", ID: in.TaskID, Queued: err == nil}, err
+	})
+
+	register(s, svc, spec, toolMeta{
+		name: "jellyfin_set_task_triggers",
+		description: "Replace a scheduled task's whole schedule, by id from jellyfin_list_tasks. Pass [] to " +
+			"disable the schedule: the task stays and can still be started with jellyfin_run_task. Each " +
+			"trigger is a DailyTrigger (timeOfDay), WeeklyTrigger (dayOfWeek and timeOfDay), IntervalTrigger " +
+			"(intervalSeconds) or StartupTrigger, with an optional maxRuntimeSeconds. The result's previous " +
+			"is the schedule before the change: pass it back as triggers to undo. Destructive, like " +
+			"jellyfin_run_task: scheduling a task that deletes data runs it.",
+		access: AccessDestructive,
+	}, func(ctx context.Context, c *arr.Client, in JellyfinSetTaskTriggersArgs) (arr.JellyfinTriggerChange, error) {
+		return arr.JellyfinSetTaskTriggers(ctx, c, in.TaskID, in.Triggers)
 	})
 
 	registerIntroSkipper(s, svc, spec)

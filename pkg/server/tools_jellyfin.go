@@ -115,6 +115,13 @@ type JellyfinTaskArgs struct {
 	TaskID string `json:"taskId" jsonschema:"task id from jellyfin_list_tasks"`
 }
 
+// JellyfinSetTaskTriggersArgs replaces one task's schedule.
+type JellyfinSetTaskTriggersArgs struct {
+	InstanceArg
+	TaskID   string                    `json:"taskId" jsonschema:"task id from jellyfin_list_tasks"`
+	Triggers []arr.JellyfinTaskTrigger `json:"triggers" jsonschema:"the task's whole new schedule, replacing every trigger it has; [] clears it so the task runs only when started by hand. Triggers in jellyfin_list_tasks' shape, or a previous list from this tool, can be passed back as they are"`
+}
+
 // --- jellyfin tool outputs ---
 
 // JellyfinLibraryList wraps library results.
