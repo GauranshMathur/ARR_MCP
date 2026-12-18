@@ -7,6 +7,9 @@ import (
 	"math"
 	"net/http"
 	"regexp"
+	"slices"
+	"strings"
+	"time"
 )
 
 // Jellyfin answers in PascalCase and reports durations in ticks of 100ns. Every
@@ -542,48 +545,226 @@ func JellyfinListUsers(ctx context.Context, c *Client) ([]JellyfinUser, error) {
 
 // JellyfinTask is a scheduled task and how its last run went.
 type JellyfinTask struct {
-	ID              string   `json:"id" jsonschema:"pass to jellyfin_run_task"`
-	Name            string   `json:"name"`
-	Key             string   `json:"key"`
-	Category        string   `json:"category,omitempty"`
-	State           string   `json:"state" jsonschema:"Idle, Running, Cancelling"`
-	ProgressPercent *float64 `json:"progressPercent,omitempty" jsonschema:"only while running"`
-	LastStatus      string   `json:"lastStatus,omitempty" jsonschema:"Completed, Failed, Cancelled or Aborted; absent if it has never run"`
-	LastEndTime     string   `json:"lastEndTime,omitempty"`
+	ID              string                `json:"id" jsonschema:"pass to jellyfin_run_task or jellyfin_set_task_triggers"`
+	Name            string                `json:"name"`
+	Key             string                `json:"key"`
+	Category        string                `json:"category,omitempty"`
+	State           string                `json:"state" jsonschema:"Idle, Running, Cancelling"`
+	ProgressPercent *float64              `json:"progressPercent,omitempty" jsonschema:"only while running"`
+	LastStatus      string                `json:"lastStatus,omitempty" jsonschema:"Completed, Failed, Cancelled or Aborted; absent if it has never run"`
+	LastEndTime     string                `json:"lastEndTime,omitempty"`
+	Triggers        []JellyfinTaskTrigger `json:"triggers" jsonschema:"when the task runs on its own; empty means only when started by hand"`
 }
 
-// JellyfinListTasks reads /ScheduledTasks. Triggers are left out: the schedule
-// is configuration, not state, and renders as raw tick counts. Descriptions are
-// left out too; with 58 tasks they were most of the payload and the name says
-// what a task does.
+// JellyfinTaskTrigger is one entry in a task's schedule, in clock time and
+// seconds rather than Jellyfin's 100ns ticks. The same shape is read and
+// written, so a schedule read back can be passed to jellyfin_set_task_triggers
+// unchanged.
+type JellyfinTaskTrigger struct {
+	Type              string `json:"type" jsonschema:"DailyTrigger, WeeklyTrigger, IntervalTrigger or StartupTrigger"`
+	TimeOfDay         string `json:"timeOfDay,omitempty" jsonschema:"HH:MM in the server's local time; DailyTrigger and WeeklyTrigger only, and required by them"`
+	DayOfWeek         string `json:"dayOfWeek,omitempty" jsonschema:"Sunday to Saturday; WeeklyTrigger only, and required by it"`
+	IntervalSeconds   int64  `json:"intervalSeconds,omitempty" jsonschema:"time between runs, e.g. 86400 for every 24h; IntervalTrigger only, and required by it"`
+	MaxRuntimeSeconds int64  `json:"maxRuntimeSeconds,omitempty" jsonschema:"stop a run after this long; any type, absent means no limit"`
+	Schedule          string `json:"schedule,omitempty" jsonschema:"the trigger in words, e.g. every 24h or daily at 03:00; ignored when setting"`
+}
+
+// jellyfinTriggerInfo is Jellyfin's TaskTriggerInfo. Its tick fields are
+// pointers because a TimeOfDayTicks of 0 is midnight, not unset.
+type jellyfinTriggerInfo struct {
+	Type            string `json:"Type"`
+	TimeOfDayTicks  *int64 `json:"TimeOfDayTicks,omitempty"`
+	IntervalTicks   *int64 `json:"IntervalTicks,omitempty"`
+	DayOfWeek       string `json:"DayOfWeek,omitempty"`
+	MaxRuntimeTicks *int64 `json:"MaxRuntimeTicks,omitempty"`
+}
+
+type jellyfinRawTask struct {
+	ID                        string                `json:"Id"`
+	Name                      string                `json:"Name"`
+	Key                       string                `json:"Key"`
+	Category                  string                `json:"Category"`
+	State                     string                `json:"State"`
+	CurrentProgressPercentage *float64              `json:"CurrentProgressPercentage"`
+	Triggers                  []jellyfinTriggerInfo `json:"Triggers"`
+	LastExecutionResult       *struct {
+		Status     string `json:"Status"`
+		EndTimeUtc string `json:"EndTimeUtc"`
+	} `json:"LastExecutionResult"`
+}
+
+func (r jellyfinRawTask) project() JellyfinTask {
+	t := JellyfinTask{
+		ID: r.ID, Name: r.Name, Key: r.Key, Category: r.Category,
+		State: r.State, ProgressPercent: r.CurrentProgressPercentage,
+		Triggers: jellyfinTriggersFrom(r.Triggers),
+	}
+	if res := r.LastExecutionResult; res != nil {
+		t.LastStatus, t.LastEndTime = res.Status, res.EndTimeUtc
+	}
+	return t
+}
+
+// JellyfinListTasks reads /ScheduledTasks. Descriptions are left out; with 58
+// tasks they were most of the payload and the name says what a task does.
 func JellyfinListTasks(ctx context.Context, c *Client) ([]JellyfinTask, error) {
-	raw, err := GetJSON[[]struct {
-		ID                        string   `json:"Id"`
-		Name                      string   `json:"Name"`
-		Key                       string   `json:"Key"`
-		Category                  string   `json:"Category"`
-		State                     string   `json:"State"`
-		CurrentProgressPercentage *float64 `json:"CurrentProgressPercentage"`
-		LastExecutionResult       *struct {
-			Status     string `json:"Status"`
-			EndTimeUtc string `json:"EndTimeUtc"`
-		} `json:"LastExecutionResult"`
-	}](ctx, c, "/ScheduledTasks")
+	raw, err := GetJSON[[]jellyfinRawTask](ctx, c, "/ScheduledTasks")
 	if err != nil {
 		return nil, err
 	}
 	out := make([]JellyfinTask, 0, len(raw))
 	for _, r := range raw {
-		t := JellyfinTask{
-			ID: r.ID, Name: r.Name, Key: r.Key, Category: r.Category,
-			State: r.State, ProgressPercent: r.CurrentProgressPercentage,
+		out = append(out, r.project())
+	}
+	return out, nil
+}
+
+// JellyfinTriggerChange is a task's schedule before and after a change.
+type JellyfinTriggerChange struct {
+	TaskID   string                `json:"taskId"`
+	Name     string                `json:"name"`
+	Previous []JellyfinTaskTrigger `json:"previous" jsonschema:"the schedule before this change; pass it back to undo it"`
+	Triggers []JellyfinTaskTrigger `json:"triggers" jsonschema:"the schedule as Jellyfin reports it after the change"`
+}
+
+// JellyfinSetTaskTriggers replaces a task's whole schedule; an empty list
+// leaves it runnable only by hand. Jellyfin saves triggers before it builds
+// their timers, so a trigger missing a field its type needs would be saved and
+// then fail: every trigger is checked before anything is sent. The task is
+// read first, which refuses an unknown id and captures the schedule to undo
+// to, and read again after.
+func JellyfinSetTaskTriggers(ctx context.Context, c *Client, taskID string, triggers []JellyfinTaskTrigger) (JellyfinTriggerChange, error) {
+	if err := jellyfinCheckID("taskId", taskID); err != nil {
+		return JellyfinTriggerChange{}, err
+	}
+	if triggers == nil {
+		return JellyfinTriggerChange{}, errors.New("triggers is required: pass [] to clear the schedule")
+	}
+	wire := make([]jellyfinTriggerInfo, 0, len(triggers))
+	for i, t := range triggers {
+		info, err := t.toJellyfin()
+		if err != nil {
+			return JellyfinTriggerChange{}, fmt.Errorf("trigger %d: %w", i, err)
 		}
-		if res := r.LastExecutionResult; res != nil {
-			t.LastStatus, t.LastEndTime = res.Status, res.EndTimeUtc
+		wire = append(wire, info)
+	}
+
+	path := "/ScheduledTasks/" + taskID
+	before, err := GetJSON[jellyfinRawTask](ctx, c, path)
+	if err != nil {
+		return JellyfinTriggerChange{}, fmt.Errorf("looking up task %s: %w", taskID, err)
+	}
+	if _, err := c.Post(ctx, path+"/Triggers", wire); err != nil {
+		return JellyfinTriggerChange{}, err
+	}
+	after, err := GetJSON[jellyfinRawTask](ctx, c, path)
+	if err != nil {
+		return JellyfinTriggerChange{}, fmt.Errorf("reading task %s back: %w", taskID, err)
+	}
+	return JellyfinTriggerChange{
+		TaskID: taskID, Name: before.Name,
+		Previous: jellyfinTriggersFrom(before.Triggers), Triggers: jellyfinTriggersFrom(after.Triggers),
+	}, nil
+}
+
+var jellyfinDays = []string{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
+
+// toJellyfin checks t has exactly the fields its type uses and converts it.
+func (t JellyfinTaskTrigger) toJellyfin() (jellyfinTriggerInfo, error) {
+	var wantTime, wantDay, wantInterval bool
+	switch t.Type {
+	case "DailyTrigger":
+		wantTime = true
+	case "WeeklyTrigger":
+		wantTime, wantDay = true, true
+	case "IntervalTrigger":
+		wantInterval = true
+	case "StartupTrigger":
+	default:
+		return jellyfinTriggerInfo{}, fmt.Errorf("invalid type %q: use DailyTrigger, WeeklyTrigger, IntervalTrigger or StartupTrigger", t.Type)
+	}
+	if (t.TimeOfDay != "") != wantTime || (t.DayOfWeek != "") != wantDay || (t.IntervalSeconds != 0) != wantInterval {
+		return jellyfinTriggerInfo{}, fmt.Errorf("%s takes %s", t.Type, map[string]string{
+			"DailyTrigger":    "timeOfDay, and no dayOfWeek or intervalSeconds",
+			"WeeklyTrigger":   "timeOfDay and dayOfWeek, and no intervalSeconds",
+			"IntervalTrigger": "intervalSeconds, and no timeOfDay or dayOfWeek",
+			"StartupTrigger":  "no timeOfDay, dayOfWeek or intervalSeconds",
+		}[t.Type])
+	}
+	// Beyond this many seconds the tick count overflows and goes negative.
+	const maxSeconds = math.MaxInt64 / ticksPerSecond
+	if t.IntervalSeconds < 0 || t.MaxRuntimeSeconds < 0 || t.IntervalSeconds > maxSeconds || t.MaxRuntimeSeconds > maxSeconds {
+		return jellyfinTriggerInfo{}, fmt.Errorf("intervalSeconds and maxRuntimeSeconds must be between 1 and %d", int64(maxSeconds))
+	}
+	info := jellyfinTriggerInfo{Type: t.Type, DayOfWeek: t.DayOfWeek}
+	if wantDay && !slices.Contains(jellyfinDays, t.DayOfWeek) {
+		return jellyfinTriggerInfo{}, fmt.Errorf("invalid dayOfWeek %q: use %s", t.DayOfWeek, strings.Join(jellyfinDays, ", "))
+	}
+	if wantTime {
+		clock, err := time.Parse("15:04", t.TimeOfDay)
+		if err != nil {
+			return jellyfinTriggerInfo{}, fmt.Errorf("invalid timeOfDay %q: use HH:MM, 24-hour", t.TimeOfDay)
+		}
+		ticks := int64(clock.Hour()*3600+clock.Minute()*60) * ticksPerSecond
+		info.TimeOfDayTicks = &ticks
+	}
+	if wantInterval {
+		ticks := t.IntervalSeconds * ticksPerSecond
+		info.IntervalTicks = &ticks
+	}
+	if t.MaxRuntimeSeconds > 0 {
+		ticks := t.MaxRuntimeSeconds * ticksPerSecond
+		info.MaxRuntimeTicks = &ticks
+	}
+	return info, nil
+}
+
+// jellyfinTriggersFrom converts Jellyfin's triggers, never returning nil, so a
+// task with no schedule reports [] rather than null.
+func jellyfinTriggersFrom(raw []jellyfinTriggerInfo) []JellyfinTaskTrigger {
+	out := make([]JellyfinTaskTrigger, 0, len(raw))
+	for _, r := range raw {
+		t := JellyfinTaskTrigger{Type: r.Type, DayOfWeek: r.DayOfWeek}
+		if r.TimeOfDayTicks != nil {
+			s := *r.TimeOfDayTicks / ticksPerSecond
+			t.TimeOfDay = fmt.Sprintf("%02d:%02d", s/3600, s%3600/60)
+		}
+		if r.IntervalTicks != nil {
+			t.IntervalSeconds = *r.IntervalTicks / ticksPerSecond
+		}
+		if r.MaxRuntimeTicks != nil {
+			t.MaxRuntimeSeconds = *r.MaxRuntimeTicks / ticksPerSecond
+		}
+		switch t.Type {
+		case "DailyTrigger":
+			t.Schedule = "daily at " + t.TimeOfDay
+		case "WeeklyTrigger":
+			t.Schedule = "every " + t.DayOfWeek + " at " + t.TimeOfDay
+		case "IntervalTrigger":
+			t.Schedule = "every " + jellyfinDuration(t.IntervalSeconds)
+		case "StartupTrigger":
+			t.Schedule = "when the server starts"
+		default:
+			t.Schedule = t.Type
+		}
+		if t.MaxRuntimeSeconds > 0 {
+			t.Schedule += ", stopped after " + jellyfinDuration(t.MaxRuntimeSeconds)
 		}
 		out = append(out, t)
 	}
-	return out, nil
+	return out
+}
+
+// jellyfinDuration writes seconds as Go does, less the zero units: 24h, 1h30m.
+func jellyfinDuration(seconds int64) string {
+	s := (time.Duration(seconds) * time.Second).String()
+	if strings.HasSuffix(s, "m0s") {
+		s = strings.TrimSuffix(s, "0s")
+	}
+	if strings.HasSuffix(s, "h0m") {
+		s = strings.TrimSuffix(s, "0m")
+	}
+	return s
 }
 
 // JellyfinPlugin is one installed build of a plugin.

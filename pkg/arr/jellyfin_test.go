@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -436,11 +437,11 @@ func TestJellyfinListUsersDropsPolicyAndConfiguration(t *testing.T) {
 	}
 }
 
-func TestJellyfinListTasksTrimsTriggersAndNamesLastResult(t *testing.T) {
+func TestJellyfinListTasksNamesLastResult(t *testing.T) {
 	srv, got := fakeService(t, 200, `[
 	  {"Name":"Scan Media Library","State":"Running","CurrentProgressPercentage":12.5,"Id":"7053f526af0895e6d7e11bd42f0ec871",
 	   "Key":"RefreshLibrary","Category":"Library","Description":"Scans for new files.",
-	   "Triggers":[{"Type":"IntervalTrigger","IntervalTicks":1}],
+	   "Triggers":[{"Type":"IntervalTrigger","IntervalTicks":432000000000}],
 	   "LastExecutionResult":{"StartTimeUtc":"a","EndTimeUtc":"2026-10-03T14:00:47Z","Status":"Completed","Key":"RefreshLibrary"}},
 	  {"Name":"Clean Cache","State":"Idle","Id":"t2","Key":"DeleteCache","Category":"Maintenance"}]`)
 
@@ -463,6 +464,153 @@ func TestJellyfinListTasksTrimsTriggersAndNamesLastResult(t *testing.T) {
 	}
 	if b := tasks[1]; b.ProgressPercent != nil || b.LastStatus != "" {
 		t.Errorf("idle never-run task = %+v", b)
+	}
+	if b := tasks[1]; b.Triggers == nil || len(b.Triggers) != 0 {
+		t.Errorf("unscheduled task triggers = %#v, want an empty list, not null", b.Triggers)
+	}
+}
+
+// Every trigger shape below was read from a live 10.11 server. Fields a type
+// does not use are absent, but a midnight TimeOfDayTicks is a present 0.
+func TestJellyfinListTasksReportsSchedulesInPlainUnits(t *testing.T) {
+	srv, _ := fakeService(t, 200, `[{"Name":"n","Id":"t1","State":"Idle","Triggers":[
+	  {"Type":"IntervalTrigger","IntervalTicks":864000000000},
+	  {"Type":"IntervalTrigger","IntervalTicks":300000000},
+	  {"Type":"IntervalTrigger","IntervalTicks":54000000000},
+	  {"Type":"DailyTrigger","TimeOfDayTicks":0},
+	  {"Type":"DailyTrigger","TimeOfDayTicks":72000000000,"MaxRuntimeTicks":144000000000},
+	  {"Type":"WeeklyTrigger","DayOfWeek":"Sunday","TimeOfDayTicks":108000000000},
+	  {"Type":"StartupTrigger"}]}]`)
+
+	tasks, err := JellyfinListTasks(context.Background(), jellyfinClient(srv.URL))
+	if err != nil {
+		t.Fatalf("JellyfinListTasks: %v", err)
+	}
+	want := []JellyfinTaskTrigger{
+		{Type: "IntervalTrigger", IntervalSeconds: 86400, Schedule: "every 24h"},
+		{Type: "IntervalTrigger", IntervalSeconds: 30, Schedule: "every 30s"},
+		{Type: "IntervalTrigger", IntervalSeconds: 5400, Schedule: "every 1h30m"},
+		{Type: "DailyTrigger", TimeOfDay: "00:00", Schedule: "daily at 00:00"},
+		{Type: "DailyTrigger", TimeOfDay: "02:00", MaxRuntimeSeconds: 14400, Schedule: "daily at 02:00, stopped after 4h"},
+		{Type: "WeeklyTrigger", DayOfWeek: "Sunday", TimeOfDay: "03:00", Schedule: "every Sunday at 03:00"},
+		{Type: "StartupTrigger", Schedule: "when the server starts"},
+	}
+	if got := tasks[0].Triggers; !reflect.DeepEqual(got, want) {
+		t.Errorf("triggers =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+const refreshGuide = "bea9b218c97bbf98c5dc1303bdb9a0ca"
+
+func TestJellyfinSetTaskTriggersReturnsThePreviousSchedule(t *testing.T) {
+	c, seen := introSkipperRoutes(t, map[string]struct {
+		status int
+		body   string
+	}{
+		"GET /ScheduledTasks/" + refreshGuide: {200, `{"Name":"Refresh Guide","Id":"` + refreshGuide + `","State":"Idle",
+		  "Triggers":[{"Type":"IntervalTrigger","IntervalTicks":864000000000}]}`},
+		"POST /ScheduledTasks/" + refreshGuide + "/Triggers": {204, ``},
+	})
+
+	change, err := JellyfinSetTaskTriggers(context.Background(), c, refreshGuide, []JellyfinTaskTrigger{
+		{Type: "DailyTrigger", TimeOfDay: "00:00", Schedule: "ignored on input"},
+		{Type: "WeeklyTrigger", DayOfWeek: "Sunday", TimeOfDay: "3:30", MaxRuntimeSeconds: 3600},
+	})
+	if err != nil {
+		t.Fatalf("JellyfinSetTaskTriggers: %v", err)
+	}
+	want := []string{
+		"GET /ScheduledTasks/" + refreshGuide,
+		"POST /ScheduledTasks/" + refreshGuide + `/Triggers [{"Type":"DailyTrigger","TimeOfDayTicks":0},` +
+			`{"Type":"WeeklyTrigger","TimeOfDayTicks":126000000000,"DayOfWeek":"Sunday","MaxRuntimeTicks":36000000000}]`,
+		"GET /ScheduledTasks/" + refreshGuide,
+	}
+	if !reflect.DeepEqual(*seen, want) {
+		t.Errorf("requests =\n%q\nwant\n%q", *seen, want)
+	}
+	if change.Name != "Refresh Guide" || change.TaskID != refreshGuide {
+		t.Errorf("change = %+v", change)
+	}
+	prev := []JellyfinTaskTrigger{{Type: "IntervalTrigger", IntervalSeconds: 86400, Schedule: "every 24h"}}
+	if !reflect.DeepEqual(change.Previous, prev) {
+		t.Errorf("previous = %+v, want %+v", change.Previous, prev)
+	}
+	if change.Triggers == nil {
+		t.Error("triggers should be the schedule as read back")
+	}
+}
+
+func TestJellyfinSetTaskTriggersClearsWithAnEmptyList(t *testing.T) {
+	c, seen := introSkipperRoutes(t, map[string]struct {
+		status int
+		body   string
+	}{
+		"GET /ScheduledTasks/" + refreshGuide:                {200, `{"Name":"Refresh Guide","Triggers":[]}`},
+		"POST /ScheduledTasks/" + refreshGuide + "/Triggers": {204, ``},
+	})
+	change, err := JellyfinSetTaskTriggers(context.Background(), c, refreshGuide, []JellyfinTaskTrigger{})
+	if err != nil {
+		t.Fatalf("JellyfinSetTaskTriggers: %v", err)
+	}
+	if (*seen)[1] != "POST /ScheduledTasks/"+refreshGuide+"/Triggers []" {
+		t.Errorf("requests = %q, want an empty array posted", *seen)
+	}
+	if change.Previous == nil || change.Triggers == nil {
+		t.Errorf("change = %#v, want empty lists, not null", change)
+	}
+}
+
+func TestJellyfinSetTaskTriggersRefusesAnUnknownTask(t *testing.T) {
+	c, seen := introSkipperRoutes(t, map[string]struct {
+		status int
+		body   string
+	}{"POST /ScheduledTasks/" + refreshGuide + "/Triggers": {204, ``}})
+	_, err := JellyfinSetTaskTriggers(context.Background(), c, refreshGuide, []JellyfinTaskTrigger{})
+	var se *StatusError
+	if !errors.As(err, &se) || se.Status != 404 {
+		t.Errorf("err = %v, want the task lookup's 404", err)
+	}
+	for _, line := range *seen {
+		if strings.HasPrefix(line, "POST") {
+			t.Errorf("an unknown task was written to: %v", *seen)
+		}
+	}
+}
+
+// Jellyfin saves the triggers before it builds their timers, so one missing a
+// field its type needs is written to disk and then fails. Nothing malformed
+// may reach it.
+func TestJellyfinSetTaskTriggersRejectsBadTriggers(t *testing.T) {
+	srv, got := fakeService(t, 200, `{}`)
+	c := jellyfinClient(srv.URL)
+	for name, triggers := range map[string][]JellyfinTaskTrigger{
+		"missing list":           nil,
+		"unknown type":           {{Type: "MonthlyTrigger"}},
+		"lowercase type":         {{Type: "dailytrigger", TimeOfDay: "03:00"}},
+		"daily without time":     {{Type: "DailyTrigger"}},
+		"daily with a day":       {{Type: "DailyTrigger", TimeOfDay: "03:00", DayOfWeek: "Monday"}},
+		"bad time":               {{Type: "DailyTrigger", TimeOfDay: "25:00"}},
+		"time as text":           {{Type: "DailyTrigger", TimeOfDay: "3am"}},
+		"weekly without day":     {{Type: "WeeklyTrigger", TimeOfDay: "03:00"}},
+		"weekly bad day":         {{Type: "WeeklyTrigger", TimeOfDay: "03:00", DayOfWeek: "Mon"}},
+		"interval without ticks": {{Type: "IntervalTrigger"}},
+		"negative interval":      {{Type: "IntervalTrigger", IntervalSeconds: -1}},
+		"interval with a time":   {{Type: "IntervalTrigger", IntervalSeconds: 60, TimeOfDay: "03:00"}},
+		"startup with interval":  {{Type: "StartupTrigger", IntervalSeconds: 60}},
+		"negative max runtime":   {{Type: "StartupTrigger", MaxRuntimeSeconds: -5}},
+		"interval overflows":     {{Type: "IntervalTrigger", IntervalSeconds: 1 << 62}},
+		"max runtime overflows":  {{Type: "StartupTrigger", MaxRuntimeSeconds: 1 << 62}},
+		"second of two bad":      {{Type: "StartupTrigger"}, {Type: "WeeklyTrigger"}},
+	} {
+		if _, err := JellyfinSetTaskTriggers(context.Background(), c, refreshGuide, triggers); err == nil {
+			t.Errorf("%s: %+v accepted", name, triggers)
+		}
+	}
+	if _, err := JellyfinSetTaskTriggers(context.Background(), c, "../../System/Shutdown", []JellyfinTaskTrigger{}); err == nil {
+		t.Error("a path-shaped task id should be rejected")
+	}
+	if len(got.paths) != 0 {
+		t.Errorf("requests reached the server: %v", got.paths)
 	}
 }
 

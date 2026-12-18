@@ -41,11 +41,13 @@ var jellyfinWriteTools = []string{
 }
 
 // jellyfinDestructiveTools can delete data: scheduled tasks include cache, log,
-// transcode and activity-log cleanups, and plugins add their own. Deleting a
+// transcode and activity-log cleanups, and plugins add their own; scheduling
+// one of them to run every second is running it. Deleting a
 // user segment is permanent, and a season scan erases every segment in the
 // season, user segments included.
 var jellyfinDestructiveTools = []string{
 	"jellyfin_run_task",
+	"jellyfin_set_task_triggers",
 	"jellyfin_delete_introskipper_segment",
 	"jellyfin_scan_introskipper_season",
 }
@@ -463,6 +465,49 @@ func TestJellyfinRunTaskRejectsAPathAsTaskID(t *testing.T) {
 	}
 	if !res.IsError || len(rec.lines) != 0 {
 		t.Errorf("isError=%v, upstream calls=%v; want a refusal with no request", res.IsError, rec.lines)
+	}
+}
+
+func TestJellyfinSetTaskTriggersToolReturnsTheScheduleToUndoTo(t *testing.T) {
+	const task = "bea9b218c97bbf98c5dc1303bdb9a0ca"
+	srv, rec := jellyfinUpstream(t, map[string]string{
+		"GET /ScheduledTasks/" + task:                `{"Name":"Refresh Guide","Triggers":[{"Type":"IntervalTrigger","IntervalTicks":864000000000}]}`,
+		"POST /ScheduledTasks/" + task + "/Triggers": "",
+	})
+	cs := connect(t, jellyfinCfg(srv.URL, permsFull))
+
+	out := callJellyfin(t, cs, "jellyfin_set_task_triggers", map[string]any{"taskId": task, "triggers": []any{}})
+	if len(rec.lines) != 3 || rec.lines[1] != "POST /ScheduledTasks/"+task+"/Triggers" {
+		t.Errorf("requests = %v", rec.lines)
+	}
+	var got struct {
+		Previous []map[string]any `json:"previous"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("result %s: %v", out, err)
+	}
+	if len(got.Previous) != 1 || got.Previous[0]["intervalSeconds"] != 86400.0 || got.Previous[0]["schedule"] != "every 24h" {
+		t.Errorf("result = %s, want the previous schedule", out)
+	}
+}
+
+// An empty list clears the schedule, so a call that forgot the list must not
+// be read as one.
+func TestJellyfinSetTaskTriggersToolRequiresTheList(t *testing.T) {
+	const task = "bea9b218c97bbf98c5dc1303bdb9a0ca"
+	srv, rec := jellyfinUpstream(t, map[string]string{})
+	cs := connect(t, jellyfinCfg(srv.URL, permsFull))
+	for name, args := range map[string]map[string]any{
+		"missing": {"taskId": task},
+		"null":    {"taskId": task, "triggers": nil},
+	} {
+		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "jellyfin_set_task_triggers", Arguments: args})
+		if err == nil && !res.IsError {
+			t.Errorf("%s triggers: accepted", name)
+		}
+	}
+	if len(rec.lines) != 0 {
+		t.Errorf("upstream calls = %v, want none", rec.lines)
 	}
 }
 

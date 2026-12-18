@@ -10,7 +10,7 @@
 | [NZBGet](nzbget.md) | 18 |
 | [Maintainerr](maintainerr.md) | 25 |
 | [Seerr](seerr.md) | 17 |
-| [Jellyfin](jellyfin.md) | 24 |
+| [Jellyfin](jellyfin.md) | 25 |
 | [Jellystat](jellystat.md) | 10 |
 | [Synology](synology.md) | 14 |
 | [SuggestArr](suggestarr.md) | 60 |

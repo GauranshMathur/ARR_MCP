@@ -23,11 +23,12 @@ are capped at 100 entries per call. See [Scope](../scope.md#jellyfin) for what i
 | `jellyfin_list_users` — no policy or configuration | read |
 | `jellyfin_list_plugins` — every installed build with its version and load status (Active, Restart, Superseded, ...) | read |
 | `jellyfin_get_plugin_config` — an allowlisted plugin's settings; other plugins are refused unread (see below) | read |
-| `jellyfin_list_tasks` — state and last result | read |
+| `jellyfin_list_tasks` — state, schedule (each trigger also in words, e.g. `every 24h`) and last result | read |
 | `jellyfin_activity_log` — newest first, paged | read |
 | `jellyfin_scan_library` — every library, in the background | write |
 | `jellyfin_refresh_item` — one item or library; never replaces existing metadata | write |
 | `jellyfin_run_task` — start a scheduled task now; some tasks (clean cache, logs, activity log) delete data | destructive |
+| `jellyfin_set_task_triggers` — replace a task's whole schedule; `[]` disables it (the task can still be run by hand); returns the previous schedule to undo with. Destructive for the same reason as `jellyfin_run_task`: scheduling a task that deletes data runs it | destructive |
 
 ## Plugin settings
 
