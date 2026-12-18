@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.0](https://github.com/GauranshMathur/ARR_MCP/compare/v1.22.2...v1.23.0) (2026-12-18)
+
+
+### Features
+
+* **jellyfin:** read and replace scheduled task triggers ([962ec3f](https://github.com/GauranshMathur/ARR_MCP/commit/962ec3fac01df2af73847c0ef389e0ca247b85de))
+
 ## [1.22.2](https://github.com/GauranshMathur/ARR_MCP/compare/v1.22.1...v1.22.2) (2026-12-08)
 
 
